@@ -19,12 +19,12 @@ export type BusinessTypeOption = {
 };
 
 const ICONS: Record<BusinessType, LucideIcon> = {
-  grocery: ShoppingBasket,
-  clothing: Shirt,
+  grocery_general_store: ShoppingBasket,
+  clothing_fashion: Shirt,
   electronics: Smartphone,
   pharmacy: Pill,
-  restaurant: Coffee,
-  beauty: Scissors,
+  restaurant_cafe: Coffee,
+  beauty_salon: Scissors,
   hardware: Hammer,
   other: Store,
 };
