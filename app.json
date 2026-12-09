@@ -9,7 +9,11 @@
     "scheme": "karvi",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.karvi.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.karvi.app",
@@ -51,6 +55,12 @@
       "eas": {
         "projectId": "19e7bdcb-241a-41eb-92ec-201b116d2ee0"
       }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/19e7bdcb-241a-41eb-92ec-201b116d2ee0"
     }
   }
 }
