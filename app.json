@@ -45,7 +45,7 @@
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "owner": "sital002",
+    "owner": "brixtonlabs",
     "extra": {
       "router": {
         "asyncRoutes": {
