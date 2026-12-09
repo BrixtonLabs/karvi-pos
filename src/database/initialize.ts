@@ -18,7 +18,9 @@ export async function dropAllTables(db: Database): Promise<void> {
   await db.exec(`
     PRAGMA foreign_keys = OFF;
     DROP TABLE IF EXISTS categories;
+    DROP TABLE IF EXISTS category_templates;
     DROP TABLE IF EXISTS businesses;
+    DROP TABLE IF EXISTS owners;
     DROP TABLE IF EXISTS units;
     DROP TABLE IF EXISTS app_metadata;
     PRAGMA foreign_keys = ON;

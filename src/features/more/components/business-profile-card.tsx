@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import { StyleSheet, View } from "react-native";
 
@@ -9,12 +10,15 @@ import { useActiveBusiness } from "@/hooks/use-active-business";
 import { useThemeColors } from "@/hooks/use-theme-colors";
 
 export function BusinessProfileCard() {
+  const router = useRouter();
   const colors = useThemeColors();
   const { business } = useActiveBusiness();
 
   return (
     <PressableScale
       accessibilityRole="button"
+      accessibilityLabel="Edit business profile"
+      onPress={() => router.push("/business/profile")}
       pressedScale={0.98}
       style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
     >

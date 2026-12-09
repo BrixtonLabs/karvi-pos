@@ -3,6 +3,7 @@ import { initializeDatabase } from "@/database/initialize";
 import { getMetadata, METADATA_KEYS, setMetadata } from "@/database/repositories/app-metadata.repository";
 import { createBusiness, getAllBusinesses, updateBusiness } from "@/database/repositories/business.repository";
 import { getCategoriesByBusiness } from "@/database/repositories/category.repository";
+import { getOwnerById } from "@/database/repositories/owner.repository";
 import type { Database } from "@/database/types/database.types";
 import { loadActiveBusiness } from "@/features/business/business.service";
 
@@ -48,8 +49,8 @@ describe("completeOnboarding", () => {
     expect(await getMetadata(db, METADATA_KEYS.onboardingCompleted)).toBeNull();
   });
 
-  it("creates the business, its categories and the active-business pointer", async () => {
-    const business = await completeOnboarding(
+  it("creates the owner, the business, its categories and the active-business pointer", async () => {
+    const { owner, business } = await completeOnboarding(
       db,
       formValues({
         ownerName: "  Ram Sharma ",
@@ -62,11 +63,15 @@ describe("completeOnboarding", () => {
       }),
     );
 
+    expect(owner.id).toMatch(UUID);
+    expect(owner).toMatchObject({ name: "Ram Sharma", phone: "+977 9800000000", email: "ram@example.com" });
+    expect(await getOwnerById(db, owner.id)).toEqual(owner);
+
     expect(business.id).toMatch(UUID);
     expect(business).toMatchObject({
       name: "Sharma General Store",
       businessType: "grocery_general_store",
-      ownerName: "Ram Sharma",
+      ownerId: owner.id,
       phone: "+977 9800000000",
       email: "ram@example.com",
       address: null,
@@ -92,7 +97,7 @@ describe("completeOnboarding", () => {
   });
 
   it("skips onboarding on the next launch", async () => {
-    const business = await completeOnboarding(db, formValues());
+    const { business } = await completeOnboarding(db, formValues());
 
     await initializeDatabase(db);
     const loaded = await loadActiveBusiness(db);
@@ -102,7 +107,7 @@ describe("completeOnboarding", () => {
   });
 
   it("does not store a tax rate when tax is disabled", async () => {
-    const business = await completeOnboarding(db, formValues({ taxEnabled: false, defaultTaxRate: "13" }));
+    const { business } = await completeOnboarding(db, formValues({ taxEnabled: false, defaultTaxRate: "13" }));
     expect(business.defaultTaxRate).toBeNull();
   });
 
@@ -124,6 +129,7 @@ describe("completeOnboarding", () => {
     await expect(completeOnboarding(broken, formValues())).rejects.toThrow("disk I/O error");
 
     expect(await getAllBusinesses(db)).toHaveLength(0);
+    expect((await db.getFirst<{ n: number }>("SELECT COUNT(*) AS n FROM owners"))?.n).toBe(0);
     expect(await getMetadata(db, METADATA_KEYS.onboardingCompleted)).toBeNull();
     expect(await getMetadata(db, METADATA_KEYS.activeBusinessId)).toBeNull();
     expect(await loadActiveBusiness(db)).toBeNull();
@@ -132,7 +138,7 @@ describe("completeOnboarding", () => {
   it("allows a retry after a failed attempt", async () => {
     await expect(completeOnboarding(failingOn(db, /app_metadata/), formValues())).rejects.toThrow();
 
-    const business = await completeOnboarding(db, formValues());
+    const { business } = await completeOnboarding(db, formValues());
 
     expect(await getAllBusinesses(db)).toHaveLength(1);
     expect((await loadActiveBusiness(db))?.id).toBe(business.id);
@@ -159,7 +165,7 @@ describe("loadActiveBusiness", () => {
   });
 
   it("reflects profile updates", async () => {
-    const business = await completeOnboarding(db, formValues());
+    const { business } = await completeOnboarding(db, formValues());
     await updateBusiness(db, business.id, { name: "Sharma Mart", taxEnabled: true, defaultTaxRate: 13 });
 
     expect(await loadActiveBusiness(db)).toMatchObject({ name: "Sharma Mart", taxEnabled: true, defaultTaxRate: 13 });

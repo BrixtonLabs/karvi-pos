@@ -3,26 +3,18 @@ import Boxes from "lucide-react-native/icons/boxes";
 import Clock from "lucide-react-native/icons/clock";
 import Percent from "lucide-react-native/icons/percent";
 import Receipt from "lucide-react-native/icons/receipt";
-import type { ComponentProps } from "react";
 import { StyleSheet, View } from "react-native";
-import { useController, useFormContext, useWatch, type FieldPathByValue } from "react-hook-form";
+import { useFormContext, useWatch } from "react-hook-form";
 
-import { Card, SwitchRow } from "@/components/ui";
+import { FormSwitchRow as BaseSwitchRow, FormTextField as BaseTextField, ReadOnlyField } from "@/components/form";
+import { Card } from "@/components/ui";
 import { Spacing } from "@/constants/spacing";
 import { useThemeColors } from "@/hooks/use-theme-colors";
 
 import type { OnboardingFormInput } from "../schemas/onboarding.schema";
 
-import { FormTextField } from "./form-text-field";
-import { ReadOnlyField } from "./read-only-field";
-
-type BooleanField = FieldPathByValue<OnboardingFormInput, boolean>;
-
-function FormSwitchRow({ name, ...props }: Omit<ComponentProps<typeof SwitchRow>, "value" | "onValueChange"> & { name: BooleanField }) {
-  const { control } = useFormContext<OnboardingFormInput>();
-  const { field } = useController({ control, name });
-  return <SwitchRow {...props} value={field.value} onValueChange={field.onChange} />;
-}
+const FormSwitchRow = BaseSwitchRow<OnboardingFormInput>;
+const FormTextField = BaseTextField<OnboardingFormInput>;
 
 export function BusinessPreferencesForm() {
   const colors = useThemeColors();
