@@ -1,4 +1,7 @@
-import { HandCoins, ReceiptText, TrendingUp, Undo2 } from "lucide-react-native";
+import HandCoins from "lucide-react-native/icons/hand-coins";
+import ReceiptText from "lucide-react-native/icons/receipt-text";
+import TrendingUp from "lucide-react-native/icons/trending-up";
+import Undo2 from "lucide-react-native/icons/undo-2";
 
 import type { StatItem } from "@/components/ui";
 import { formatCurrency } from "@/lib/format";

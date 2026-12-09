@@ -1,4 +1,5 @@
-import { ArrowRight, ScanBarcode } from "lucide-react-native";
+import ArrowRight from "lucide-react-native/icons/arrow-right";
+import ScanBarcode from "lucide-react-native/icons/scan-barcode";
 import { StyleSheet, View } from "react-native";
 
 import { AppText, PressableScale } from "@/components/ui";

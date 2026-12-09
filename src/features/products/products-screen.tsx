@@ -1,5 +1,7 @@
 import { useRouter } from "expo-router";
-import { Package, PackagePlus, Tags } from "lucide-react-native";
+import Package from "lucide-react-native/icons/package";
+import PackagePlus from "lucide-react-native/icons/package-plus";
+import Tags from "lucide-react-native/icons/tags";
 import { useState } from "react";
 
 import {

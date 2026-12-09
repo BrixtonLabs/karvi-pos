@@ -1,5 +1,6 @@
 import { useRouter } from "expo-router";
-import { Receipt, TriangleAlert } from "lucide-react-native";
+import Receipt from "lucide-react-native/icons/receipt";
+import TriangleAlert from "lucide-react-native/icons/triangle-exclamation-point";
 
 import { EmptyState, Screen, Section, StatGrid } from "@/components/ui";
 

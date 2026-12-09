@@ -1,4 +1,7 @@
-import { Boxes, Package, Tags, TriangleAlert } from "lucide-react-native";
+import Boxes from "lucide-react-native/icons/boxes";
+import Package from "lucide-react-native/icons/package";
+import Tags from "lucide-react-native/icons/tags";
+import TriangleAlert from "lucide-react-native/icons/triangle-exclamation-point";
 
 import type { StatItem } from "@/components/ui";
 import { formatCurrency } from "@/lib/format";
