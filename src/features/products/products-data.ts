@@ -10,6 +10,4 @@ export const PRODUCT_STATS: readonly StatItem[] = [
   { label: "Low stock", value: "0", icon: TriangleAlert, tone: "warning" },
 ];
 
-export const PRODUCT_CATEGORIES = ["All"] as const;
-
-export type ProductCategory = (typeof PRODUCT_CATEGORIES)[number];
+export const ALL_CATEGORIES = "All";
