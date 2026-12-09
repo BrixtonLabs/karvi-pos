@@ -22,7 +22,7 @@ export type BusinessRow = {
   id: string;
   name: string;
   business_type: string;
-  owner_name: string | null;
+  owner_id: string | null;
   phone: string | null;
   email: string | null;
   country: string;
@@ -34,6 +34,15 @@ export type BusinessRow = {
   stock_tracking_enabled: SqlBoolean;
   low_stock_alert_enabled: SqlBoolean;
   onboarding_completed: SqlBoolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type OwnerRow = {
+  id: string;
+  name: string | null;
+  phone: string | null;
+  email: string | null;
   created_at: string;
   updated_at: string;
 };

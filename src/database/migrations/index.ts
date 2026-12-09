@@ -3,9 +3,10 @@ import type { Database } from "../types/database.types";
 
 import { initialSchema } from "./001_initial_schema";
 import { categoryTemplates } from "./002_category_templates";
+import { owners } from "./003_owners";
 import type { Migration } from "./types";
 
-export const MIGRATIONS: readonly Migration[] = [initialSchema, categoryTemplates];
+export const MIGRATIONS: readonly Migration[] = [initialSchema, categoryTemplates, owners];
 
 export const LATEST_DATABASE_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 

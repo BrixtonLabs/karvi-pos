@@ -8,7 +8,7 @@ export type Business = {
   id: string;
   name: string;
   businessType: BusinessType;
-  ownerName: string | null;
+  ownerId: string | null;
   phone: string | null;
   email: string | null;
   country: string;
@@ -27,7 +27,7 @@ export type Business = {
 export type NewBusiness = {
   name: string;
   businessType: BusinessType;
-  ownerName?: string | null;
+  ownerId?: string | null;
   phone?: string | null;
   email?: string | null;
   country?: string;
