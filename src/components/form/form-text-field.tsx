@@ -1,19 +1,18 @@
 import type { ComponentProps } from "react";
-import { useController, useFormContext, type FieldPathByValue } from "react-hook-form";
+import { useController, useFormContext, type FieldPathByValue, type FieldValues } from "react-hook-form";
 
 import { TextField } from "@/components/ui";
 
-import type { OnboardingFormInput } from "../schemas/onboarding.schema";
-
-type StringField = FieldPathByValue<OnboardingFormInput, string>;
-
-type FormTextFieldProps = Omit<ComponentProps<typeof TextField>, "value" | "onChangeText" | "onBlur" | "error" | "ref"> & {
-  name: StringField;
-  nextField?: StringField;
+type FormTextFieldProps<T extends FieldValues> = Omit<
+  ComponentProps<typeof TextField>,
+  "value" | "onChangeText" | "onBlur" | "error" | "ref"
+> & {
+  name: FieldPathByValue<T, string>;
+  nextField?: FieldPathByValue<T, string>;
 };
 
-export function FormTextField({ name, nextField, ...props }: FormTextFieldProps) {
-  const { control, setFocus } = useFormContext<OnboardingFormInput>();
+export function FormTextField<T extends FieldValues = FieldValues>({ name, nextField, ...props }: FormTextFieldProps<T>) {
+  const { control, setFocus } = useFormContext<T>();
   const {
     field: { ref, value, onChange, onBlur },
     fieldState: { error },
