@@ -24,13 +24,12 @@ export function BusinessPreferencesScreen() {
     formState: { isSubmitting, errors },
   } = useFormContext<OnboardingFormInput, unknown, OnboardingValues>();
 
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace("/onboarding/index"));
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace("/onboarding"));
 
   const submit = handleSubmit(
     async (values) => {
       clearErrors("root");
       try {
-        // On success the root navigator's guard switches to the main tabs automatically.
         await completeSetup(values);
       } catch (error) {
         console.error("[onboarding] Failed to save business", error);
@@ -38,7 +37,6 @@ export function BusinessPreferencesScreen() {
       }
     },
     (invalid) => {
-      // A step-one field became invalid (shouldn't normally happen): send the user back to fix it.
       if (BUSINESS_INFO_FIELDS.some((field) => field in invalid)) goBack();
     },
   );
