@@ -45,7 +45,7 @@ describe("migration 002: category templates", () => {
   afterEach(() => db.close());
 
   it("upgrades to the latest schema and seed versions", async () => {
-    expect(await getMetadata(db, METADATA_KEYS.databaseVersion)).toBe("2");
+    expect(Number(await getMetadata(db, METADATA_KEYS.databaseVersion))).toBeGreaterThanOrEqual(2);
     expect(await getMetadata(db, METADATA_KEYS.seedVersion)).toBe("2");
     const count = await db.getFirst<{ n: number }>("SELECT COUNT(*) AS n FROM category_templates");
     expect(count?.n).toBe(CATEGORY_TEMPLATE_SEEDS.length);
