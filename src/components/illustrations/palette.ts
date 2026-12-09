@@ -1,0 +1,17 @@
+export const IllustrationColors = {
+  orange: "#EA580C",
+  orangeBright: "#F97316",
+  orangeSoft: "#FB923C",
+  peach: "#FDBA74",
+  peachLight: "#FED7AA",
+  cream: "#FFF7ED",
+  wall: "#FFE7D1",
+  rust: "#C2410C",
+  brown: "#9A3412",
+  brownDeep: "#7C2D12",
+  leaf: "#65A30D",
+  leafLight: "#84CC16",
+  leafDark: "#4D7C0F",
+  glow: "#FEF3C7",
+  white: "#FFFFFF",
+} as const;

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+  <linearGradient id="stem" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#F97316"/><stop offset="1" stop-color="#EA580C"/>
+  </linearGradient>
+  <linearGradient id="arm" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#FB923C"/><stop offset="1" stop-color="#F97316"/>
+  </linearGradient>
+  <linearGradient id="leg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#C2410C"/><stop offset="1" stop-color="#7C2D12"/>
+  </linearGradient>
+  <linearGradient id="swoosh" x1="0" y1="1" x2="1" y2="0">
+    <stop offset="0" stop-color="#EA580C"/><stop offset="0.6" stop-color="#F97316"/><stop offset="1" stop-color="#FDBA74"/>
+  </linearGradient>
+  <mask id="gap" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+    <rect x="0" y="0" width="1024" height="1024" fill="#fff"/>
+    <path d="M274 712 C292 566 452 470 660 420" fill="none" stroke="#000" stroke-width="22" stroke-linecap="round"/>
+  </mask>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#FFF7ED"/><stop offset="1" stop-color="#FFEDD5"/>
+  </linearGradient>
+  <linearGradient id="wave" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#EA580C"/><stop offset="1" stop-color="#FB923C"/>
+  </linearGradient>
+  <linearGradient id="waveBack" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#FDBA74"/><stop offset="1" stop-color="#FED7AA"/>
+  </linearGradient></defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <path transform="scale(1)" d="M0 790 C220 900 520 900 1024 700 V1024 H0 Z" fill="url(#waveBack)" opacity="0.7"/>
+  <path transform="scale(1)" d="M0 830 C260 950 560 930 1024 760 V1024 H0 Z" fill="url(#wave)"/>
+  <g transform="translate(-37.30769230769238 -167.17948717948718) scale(1.2820512820512822)">
+  <g mask="url(#gap)">
+    <path d="M420 604 L522 498 L676 676 Q692 702 664 705 L574 709 Q556 710 544 697 Z" fill="url(#leg)"/>
+    <path d="M314 366 H416 Q432 366 431 382 L414 706 Q413 722 396 722 H292 Q273 722 274 704 L294 384 Q295 366 314 366 Z" fill="url(#stem)"/>
+    <path d="M524 364 H630 Q656 364 642 384 Q600 444 540 476 L428 528 L430 462 Z" fill="url(#arm)"/>
+  </g>
+  <path d="M274 708 C292 566 452 470 654 422 C520 488 402 566 338 690 Q322 722 296 722 Q270 722 274 708 Z" fill="url(#swoosh)"/>
+  <path d="M368 376 V352 A64 64 0 0 1 496 352 V376" fill="none" stroke="#EA580C" stroke-width="24" stroke-linecap="round"/>
+  <rect x="210" y="465" width="58" height="22" rx="11" fill="#F97316"/><rect x="158" y="508" width="92" height="22" rx="11" fill="#F97316"/><rect x="190" y="551" width="58" height="22" rx="11" fill="#F97316"/></g>
+</svg>

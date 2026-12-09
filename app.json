@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "Karvi",
+    "slug": "karvi",
+    "description": "Karvi - Business, Simplified. A simple POS and business management app for small businesses. Record sales, manage products and customers, and track your business in one place.",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icons/icon.png",
+    "scheme": "karvi",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#FFF7ED",
+        "foregroundImage": "./assets/images/icons/android-foreground.png",
+        "backgroundImage": "./assets/images/icons/android-background.png",
+        "monochromeImage": "./assets/images/icons/android-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "server",
+      "favicon": "./assets/images/icons/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FFFAF5",
+          "image": "./assets/images/splash/splash-logo.png",
+          "imageWidth": 180,
+          "resizeMode": "contain"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}
