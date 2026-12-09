@@ -17,26 +17,34 @@ const BASE = 140;
 
 type CitySkylineProps = {
   width: number;
+  color?: string;
+  windowColor?: string;
 };
 
-export function CitySkyline({ width }: CitySkylineProps) {
+export function CitySkyline({
+  width,
+  color = IllustrationColors.peachLight,
+  windowColor = IllustrationColors.cream,
+}: CitySkylineProps) {
   return (
     <Svg width={width} height={width * 0.35} viewBox={`0 0 400 ${BASE}`}>
       {BUILDINGS.map((building) => (
-        <BuildingShape key={building.x} {...building} />
+        <BuildingShape key={building.x} {...building} color={color} windowColor={windowColor} />
       ))}
     </Svg>
   );
 }
 
-function BuildingShape({ x, width, height }: Building) {
+type BuildingShapeProps = Building & { color: string; windowColor: string };
+
+function BuildingShape({ x, width, height, color, windowColor }: BuildingShapeProps) {
   const top = BASE - height;
   const columns = Math.max(1, Math.floor((width - 8) / 12));
   const rows = Math.floor((height - 16) / 18);
 
   return (
     <G>
-      <Rect x={x} y={top} width={width} height={height} rx={3} fill={IllustrationColors.peachLight} opacity={0.6} />
+      <Rect x={x} y={top} width={width} height={height} rx={3} fill={color} opacity={0.6} />
       {Array.from({ length: rows }, (_, row) =>
         Array.from({ length: columns }, (_, column) => (
           <Rect
@@ -46,7 +54,7 @@ function BuildingShape({ x, width, height }: Building) {
             width={6}
             height={9}
             rx={1}
-            fill={IllustrationColors.cream}
+            fill={windowColor}
             opacity={0.8}
           />
         )),

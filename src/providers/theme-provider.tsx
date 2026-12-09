@@ -1,5 +1,7 @@
-import { createContext, use, useEffect, useState, type PropsWithChildren } from "react";
+import { createContext, use, useCallback, useEffect, useState, type PropsWithChildren } from "react";
 import { Appearance, Platform, useColorScheme } from "react-native";
+
+import { loadThemePreference, saveThemePreference } from "@/lib/theme-storage";
 
 export type ThemePreference = "light" | "dark" | "system";
 export type ColorScheme = "light" | "dark";
@@ -13,8 +15,13 @@ type ThemeContextValue = {
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: PropsWithChildren) {
-  const [preference, setPreference] = useState<ThemePreference>("system");
+  const [preference, setPreferenceState] = useState<ThemePreference>(loadThemePreference);
   const systemScheme = useColorScheme();
+
+  const setPreference = useCallback((next: ThemePreference) => {
+    setPreferenceState(next);
+    saveThemePreference(next);
+  }, []);
 
   // On native, also override the OS-level appearance so native UI
   // (alerts, keyboard, date pickers) matches. react-native-web has no override.

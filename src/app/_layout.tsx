@@ -34,7 +34,7 @@ function AppShell() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <StatusBar style={splashVisible || colorScheme === "light" ? "dark" : "light"} />
+      <StatusBar style={colorScheme === "light" ? "dark" : "light"} />
       <AppReveal progress={reveal}>
         <RootStack />
       </AppReveal>

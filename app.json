@@ -37,9 +37,14 @@
           "backgroundColor": "#FFFAF5",
           "image": "./assets/images/splash/splash-logo.png",
           "imageWidth": 180,
-          "resizeMode": "contain"
+          "resizeMode": "contain",
+          "dark": {
+            "backgroundColor": "#1C1917",
+            "image": "./assets/images/splash/splash-logo.png"
+          }
         }
-      ]
+      ],
+      "expo-sqlite"
     ],
     "experiments": {
       "typedRoutes": true,

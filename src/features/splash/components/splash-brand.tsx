@@ -3,15 +3,17 @@ import Animated, { interpolate, useAnimatedStyle } from "react-native-reanimated
 
 import { KarviMark, KarviWordmark } from "@/components/brand";
 
+import type { SplashPalette } from "../constants";
 import type { SplashLayout } from "../hooks/use-splash-layout";
 import type { SplashProgress } from "../hooks/use-splash-sequence";
 
 type SplashBrandProps = {
   layout: SplashLayout;
   progress: SplashProgress;
+  palette: SplashPalette;
 };
 
-export function SplashBrand({ layout, progress }: SplashBrandProps) {
+export function SplashBrand({ layout, progress, palette }: SplashBrandProps) {
   const markStyle = useAnimatedStyle(() => {
     const rise = progress.markRise.get();
     const exit = progress.reveal.get();
@@ -38,7 +40,7 @@ export function SplashBrand({ layout, progress }: SplashBrandProps) {
       <Animated.View style={markStyle}>
         <KarviMark width={layout.markWidth} motion={progress.speedLines} />
       </Animated.View>
-      <KarviWordmark titleStyle={titleStyle} taglineStyle={taglineStyle} />
+      <KarviWordmark color={palette.wordmark} titleStyle={titleStyle} taglineStyle={taglineStyle} />
     </View>
   );
 }
