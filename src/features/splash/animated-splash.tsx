@@ -6,7 +6,9 @@ import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reani
 import { SplashBackdrop } from "./components/splash-backdrop";
 import { SplashBrand } from "./components/splash-brand";
 import { SplashScene } from "./components/splash-scene";
-import { SPLASH_BACKGROUND } from "./constants";
+import { useTheme } from "@/providers/theme-provider";
+
+import { SplashColors } from "./constants";
 import { useSplashLayout } from "./hooks/use-splash-layout";
 import { useSplashSequence } from "./hooks/use-splash-sequence";
 
@@ -18,6 +20,8 @@ type AnimatedSplashProps = {
 
 export function AnimatedSplash({ isReady, reveal, onFinish }: AnimatedSplashProps) {
   const layout = useSplashLayout();
+  const { colorScheme } = useTheme();
+  const palette = SplashColors[colorScheme];
   const { start, progress } = useSplashSequence({ isReady, reveal, onFinish });
   const started = useRef(false);
 
@@ -33,10 +37,10 @@ export function AnimatedSplash({ isReady, reveal, onFinish }: AnimatedSplashProp
   }));
 
   return (
-    <Animated.View style={[styles.container, containerStyle]} onLayout={handleLayout} pointerEvents="none">
-      <SplashBackdrop layout={layout} progress={progress} />
+    <Animated.View style={[styles.container, { backgroundColor: palette.background }, containerStyle]} onLayout={handleLayout} pointerEvents="none">
+      <SplashBackdrop layout={layout} progress={progress} palette={palette} />
       <SplashScene layout={layout} progress={progress} />
-      <SplashBrand layout={layout} progress={progress} />
+      <SplashBrand layout={layout} progress={progress} palette={palette} />
     </Animated.View>
   );
 }
@@ -44,7 +48,6 @@ export function AnimatedSplash({ isReady, reveal, onFinish }: AnimatedSplashProp
 const styles = StyleSheet.create({
   container: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: SPLASH_BACKGROUND,
     overflow: "hidden",
   },
 });

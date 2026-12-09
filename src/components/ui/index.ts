@@ -15,3 +15,5 @@ export { SearchField } from "./search-field";
 export { Section } from "./section";
 export { StatCard, type StatItem } from "./stat-card";
 export { StatGrid } from "./stat-grid";
+export { SwitchRow } from "./switch-row";
+export { TextField } from "./text-field";
