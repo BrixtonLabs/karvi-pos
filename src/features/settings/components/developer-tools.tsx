@@ -1,10 +1,9 @@
-import { DatabaseZap } from "lucide-react-native";
+import DatabaseZap from "lucide-react-native/icons/database-zap";
 import { Alert } from "react-native";
 
 import { MenuItem } from "@/components/ui";
 import { useAppStore } from "@/stores/app-store";
 
-/** Development-only tools. Rendered only when `__DEV__` is true. */
 export function DeveloperTools() {
   const resetLocalData = useAppStore((state) => state.resetLocalData);
 

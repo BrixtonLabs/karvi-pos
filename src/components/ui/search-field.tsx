@@ -1,4 +1,4 @@
-import { Search } from "lucide-react-native";
+import Search from "lucide-react-native/icons/search";
 import { StyleSheet, TextInput, View } from "react-native";
 
 import { Radius, Spacing } from "@/constants/spacing";

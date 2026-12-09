@@ -3,10 +3,6 @@ import { DatabaseSync } from "node:sqlite";
 
 import type { Database, SqlExecutor, SqlValue } from "@/database/types/database.types";
 
-/**
- * A `Database` backed by Node's built-in SQLite, so repository tests run the real SQL
- * against a real SQLite engine without the expo-sqlite native module.
- */
 export function createTestDatabase(): Database & { close: () => void } {
   const native = new DatabaseSync(":memory:");
   native.exec("PRAGMA foreign_keys = ON;");

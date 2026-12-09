@@ -1,4 +1,6 @@
-import { HandCoins, UserPlus, Users } from "lucide-react-native";
+import HandCoins from "lucide-react-native/icons/hand-coins";
+import UserPlus from "lucide-react-native/icons/user-plus";
+import Users from "lucide-react-native/icons/users";
 
 import { EmptyState, IconButton, Screen, ScreenHeader, SearchField, Section, StatGrid } from "@/components/ui";
 

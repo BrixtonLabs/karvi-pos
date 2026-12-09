@@ -20,8 +20,6 @@ type QuickActionProps = QuickActionData & {
 
 export function QuickAction({ label, icon, tone, onPress }: QuickActionProps) {
   return (
-    // Equal-width column: PressableScale applies `style` to its inner view,
-    // so the flex sizing has to live on a wrapper.
     <View style={styles.column}>
       <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.action}>
         <IconBadge icon={icon} tone={tone} size={48} />
@@ -44,7 +42,6 @@ const styles = StyleSheet.create({
   },
   label: {
     textAlign: "center",
-    // Reserve two lines so every icon stays on the same row, wrapped or not.
     minHeight: 32,
   },
 });

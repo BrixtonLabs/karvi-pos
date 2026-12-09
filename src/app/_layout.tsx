@@ -33,7 +33,6 @@ function AppShell() {
   const hasBusiness = useAppStore((state) => state.activeBusiness !== null);
   const initialize = useAppStore((state) => state.initialize);
 
-  // Open SQLite, migrate, seed and resolve the active business while the splash plays.
   useEffect(() => {
     initialize();
   }, [initialize]);
@@ -46,7 +45,6 @@ function AppShell() {
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <StatusBar style={colorScheme === "light" ? "dark" : "light"} />
       <AppReveal progress={reveal}>
-        {/* No navigator renders until the database is ready, so routing never guesses. */}
         {status === "ready" ? (
           <RootStack hasBusiness={hasBusiness} />
         ) : status === "loading" && splashVisible ? null : (

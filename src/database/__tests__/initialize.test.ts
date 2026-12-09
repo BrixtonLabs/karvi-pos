@@ -70,7 +70,6 @@ describe("initializeDatabase", () => {
     await archiveUnit(db, "unit_carton");
     const custom = await createCustomUnit(db, { name: "Sack", symbol: "sack", unitType: "packaging" });
 
-    // Force the seed to run again, as if seed_version had been lost.
     await setMetadata(db, METADATA_KEYS.seedVersion, "0");
     await initializeDatabase(db);
 

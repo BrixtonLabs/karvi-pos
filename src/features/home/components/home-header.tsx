@@ -1,4 +1,4 @@
-import { Bell } from "lucide-react-native";
+import Bell from "lucide-react-native/icons/bell";
 
 import { IconButton, ScreenHeader } from "@/components/ui";
 import { useActiveBusiness } from "@/hooks/use-active-business";

@@ -5,7 +5,6 @@ import { nowIso } from "../utils";
 
 type DefaultUnit = { id: string; name: string; symbol: string; unitType: UnitType };
 
-/** Deterministic ids keep the seed idempotent and let future data reference built-in units safely. */
 export const DEFAULT_UNITS: readonly DefaultUnit[] = [
   { id: "unit_piece", name: "Piece", symbol: "pcs", unitType: "count" },
   { id: "unit_dozen", name: "Dozen", symbol: "doz", unitType: "count" },
@@ -28,10 +27,6 @@ export const DEFAULT_UNITS: readonly DefaultUnit[] = [
   { id: "unit_packet", name: "Packet", symbol: "packet", unitType: "packaging" },
 ];
 
-/**
- * Inserts the built-in units. `INSERT OR IGNORE` means an existing row (including one the
- * user renamed or archived) is never duplicated or overwritten.
- */
 export async function seedDefaultUnits(tx: SqlExecutor): Promise<void> {
   const timestamp = nowIso();
   for (const unit of DEFAULT_UNITS) {

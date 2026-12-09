@@ -82,7 +82,6 @@ export async function getAllBusinesses(db: SqlExecutor): Promise<Business[]> {
   return rows.map(toBusiness);
 }
 
-/** The business referenced by `active_business_id`, or null when none is set or it no longer exists. */
 export async function getActiveBusiness(db: SqlExecutor): Promise<Business | null> {
   const activeId = await getMetadata(db, METADATA_KEYS.activeBusinessId);
   return activeId ? getBusinessById(db, activeId) : null;

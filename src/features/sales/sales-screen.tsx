@@ -1,4 +1,6 @@
-import { History, Plus, Undo2 } from "lucide-react-native";
+import History from "lucide-react-native/icons/rotate-ccw-clock";
+import Plus from "lucide-react-native/icons/plus";
+import Undo2 from "lucide-react-native/icons/undo-2";
 import { useState } from "react";
 
 import { ChipGroup, EmptyState, IconButton, Screen, ScreenHeader, Section, StatGrid } from "@/components/ui";

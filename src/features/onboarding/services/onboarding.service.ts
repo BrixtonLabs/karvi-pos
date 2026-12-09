@@ -25,11 +25,6 @@ export function toNewBusiness(values: OnboardingValues): NewBusiness {
   };
 }
 
-/**
- * Creates the first business in one transaction: the business record, its default
- * categories, the active-business pointer and the onboarding flag. If any step fails the
- * whole transaction rolls back, so onboarding is never marked complete with partial data.
- */
 export async function completeOnboarding(db: Database, input: OnboardingFormInput): Promise<Business> {
   const values = onboardingSchema.parse(input);
 

@@ -12,7 +12,6 @@ const PHONE_PATTERN = /^\+?[\d\s-]+$/;
 const optionalText = (max: number, label: string) =>
   z.string().trim().max(max, `${label} must be ${max} characters or fewer`);
 
-/** Step 1: business information. */
 export const businessInfoSchema = z.object({
   name: z
     .string()
@@ -43,7 +42,6 @@ const preferencesShape = {
   stockTrackingEnabled: z.boolean(),
   lowStockAlertEnabled: z.boolean(),
   taxEnabled: z.boolean(),
-  /** Kept as text because it is edited in a TextInput; converted to a number on save. */
   defaultTaxRate: z.string().trim(),
   timezone: z.string().trim().min(1),
 };
@@ -58,10 +56,8 @@ function validateTaxRate(values: TaxFields, ctx: z.RefinementCtx) {
   }
 }
 
-/** Step 2: business preferences. */
 export const businessPreferencesSchema = z.object(preferencesShape).superRefine(validateTaxRate);
 
-/** Everything collected by onboarding. */
 export const onboardingSchema = z.object({ ...businessInfoSchema.shape, ...preferencesShape }).superRefine(validateTaxRate);
 
 export type OnboardingFormInput = z.input<typeof onboardingSchema>;
@@ -85,7 +81,6 @@ export const ONBOARDING_DEFAULT_VALUES: Partial<OnboardingFormInput> = {
   timezone: DEFAULT_TIMEZONE,
 };
 
-/** Parses the tax-rate text into the value stored on the business. */
 export function parseTaxRate(values: Pick<OnboardingValues, "taxEnabled" | "defaultTaxRate">): number | null {
   if (!values.taxEnabled || values.defaultTaxRate === "") return null;
   return Number(values.defaultTaxRate);

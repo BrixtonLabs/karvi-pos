@@ -13,17 +13,10 @@ type OnboardingScaffoldProps = PropsWithChildren<{
   totalSteps: number;
   title: string;
   subtitle: string;
-  /** Rendered above the scroll area (e.g. a back button). */
   topAction?: ReactNode;
-  /** Pinned below the scrolling content, above the keyboard. */
   footer: ReactNode;
 }>;
 
-/**
- * Shared layout for onboarding steps: a keyboard-aware scrolling form with a pinned footer.
- * `behavior="padding"` on both platforms because Android apps are edge-to-edge and the
- * window no longer resizes for the keyboard.
- */
 export function OnboardingScaffold({ step, totalSteps, title, subtitle, topAction, footer, children }: OnboardingScaffoldProps) {
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();

@@ -12,6 +12,7 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         animation: "shift",
+        freezeOnBlur: true,
         sceneStyle: { backgroundColor: colors.background },
       }}
     >

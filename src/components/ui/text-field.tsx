@@ -14,7 +14,6 @@ type TextFieldProps = Omit<TextInputProps, "style" | "placeholderTextColor" | "s
   error?: string;
   hint?: string;
   required?: boolean;
-  /** Text shown after the input, e.g. "%". */
   suffix?: string;
   ref?: ComponentProps<typeof TextInput>["ref"];
 };

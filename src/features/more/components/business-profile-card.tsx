@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react-native";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
 import { StyleSheet, View } from "react-native";
 
 import { AppText, IconBadge, PressableScale } from "@/components/ui";

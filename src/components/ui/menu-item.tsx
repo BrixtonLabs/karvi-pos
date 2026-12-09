@@ -1,6 +1,6 @@
 import type { Href } from "expo-router";
 import type { LucideIcon } from "lucide-react-native";
-import { ChevronRight } from "lucide-react-native";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
 import { StyleSheet, View } from "react-native";
 
 import { Spacing } from "@/constants/spacing";
