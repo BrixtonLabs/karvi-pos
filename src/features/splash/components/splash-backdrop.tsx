@@ -3,15 +3,17 @@ import Animated, { useAnimatedStyle } from "react-native-reanimated";
 
 import { CitySkyline, Cloud, CornerBlob } from "@/components/illustrations";
 
+import type { SplashPalette } from "../constants";
 import type { SplashLayout } from "../hooks/use-splash-layout";
 import type { SplashProgress } from "../hooks/use-splash-sequence";
 
 type SplashBackdropProps = {
   layout: SplashLayout;
   progress: SplashProgress;
+  palette: SplashPalette;
 };
 
-export function SplashBackdrop({ layout, progress }: SplashBackdropProps) {
+export function SplashBackdrop({ layout, progress, palette }: SplashBackdropProps) {
   const blobStyle = useAnimatedStyle(() => ({
     opacity: progress.markRise.get(),
     transform: [{ translateX: (progress.markRise.get() - 1) * 40 }],
@@ -25,17 +27,17 @@ export function SplashBackdrop({ layout, progress }: SplashBackdropProps) {
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       <Animated.View style={[styles.blob, blobStyle]}>
-        <CornerBlob width={layout.width * 0.72} />
+        <CornerBlob width={layout.width * 0.72} color={palette.backdrop} />
       </Animated.View>
 
       <Animated.View style={[styles.skyline, { bottom: layout.hillsHeight - 8 }, skylineStyle]}>
         <View style={[styles.cloud, { left: layout.width * 0.06, bottom: layout.width * 0.3 }]}>
-          <Cloud width={layout.width * 0.2} />
+          <Cloud width={layout.width * 0.2} color={palette.backdrop} />
         </View>
         <View style={[styles.cloud, { right: layout.width * 0.04, bottom: layout.width * 0.38 }]}>
-          <Cloud width={layout.width * 0.24} opacity={0.55} />
+          <Cloud width={layout.width * 0.24} color={palette.backdrop} opacity={0.55} />
         </View>
-        <CitySkyline width={layout.width} />
+        <CitySkyline width={layout.width} color={palette.backdrop} windowColor={palette.skylineWindow} />
       </Animated.View>
     </View>
   );
