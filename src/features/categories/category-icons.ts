@@ -1,70 +1,67 @@
 import { createElement, type ReactElement } from "react";
-import {
-  Apple,
-  Baby,
-  Beef,
-  Bike,
-  Book,
-  BrickWall,
-  Briefcase,
-  Cable,
-  Candy,
-  Car,
-  Carrot,
-  Coffee,
-  Cookie,
-  Croissant,
-  CupSoda,
-  Droplet,
-  Dumbbell,
-  Egg,
-  Fish,
-  Flower,
-  Footprints,
-  Gamepad2,
-  Gem,
-  Gift,
-  Glasses,
-  Hammer,
-  HandHeart,
-  Handshake,
-  Headphones,
-  Heart,
-  House,
-  IceCreamCone,
-  Lamp,
-  Laptop,
-  Layers,
-  Leaf,
-  Milk,
-  Package,
-  PaintRoller,
-  Pen,
-  Pill,
-  Pizza,
-  Refrigerator,
-  Sandwich,
-  Scissors,
-  Shirt,
-  ShoppingBag,
-  Smartphone,
-  Snowflake,
-  Sofa,
-  Sparkles,
-  SprayCan,
-  Star,
-  Stethoscope,
-  Tablets,
-  Tag,
-  Utensils,
-  Watch,
-  Wheat,
-  Wine,
-  Wrench,
-  Zap,
-  type LucideIcon,
-  type LucideProps,
-} from "lucide-react-native";
+import type { LucideIcon, LucideProps } from "lucide-react-native";
+import Apple from "lucide-react-native/icons/apple";
+import Baby from "lucide-react-native/icons/baby";
+import Beef from "lucide-react-native/icons/beef";
+import Bike from "lucide-react-native/icons/person-cycling";
+import Book from "lucide-react-native/icons/book";
+import BrickWall from "lucide-react-native/icons/brick-wall";
+import Briefcase from "lucide-react-native/icons/briefcase";
+import Cable from "lucide-react-native/icons/cable";
+import Candy from "lucide-react-native/icons/candy";
+import Car from "lucide-react-native/icons/car";
+import Carrot from "lucide-react-native/icons/carrot";
+import Coffee from "lucide-react-native/icons/coffee";
+import Cookie from "lucide-react-native/icons/cookie";
+import Croissant from "lucide-react-native/icons/croissant";
+import CupSoda from "lucide-react-native/icons/cup-soda";
+import Droplet from "lucide-react-native/icons/droplet";
+import Dumbbell from "lucide-react-native/icons/dumbbell";
+import Egg from "lucide-react-native/icons/egg";
+import Fish from "lucide-react-native/icons/fish";
+import Flower from "lucide-react-native/icons/flower";
+import Footprints from "lucide-react-native/icons/footprints";
+import Gamepad2 from "lucide-react-native/icons/gamepad-2";
+import Gem from "lucide-react-native/icons/gem";
+import Gift from "lucide-react-native/icons/gift";
+import Glasses from "lucide-react-native/icons/glasses";
+import Hammer from "lucide-react-native/icons/hammer";
+import HandHeart from "lucide-react-native/icons/hand-heart";
+import Handshake from "lucide-react-native/icons/handshake";
+import Headphones from "lucide-react-native/icons/headphones";
+import Heart from "lucide-react-native/icons/heart";
+import House from "lucide-react-native/icons/house";
+import IceCreamCone from "lucide-react-native/icons/ice-cream-cone";
+import Lamp from "lucide-react-native/icons/lamp";
+import Laptop from "lucide-react-native/icons/laptop";
+import Layers from "lucide-react-native/icons/layers";
+import Leaf from "lucide-react-native/icons/leaf";
+import Milk from "lucide-react-native/icons/milk";
+import Package from "lucide-react-native/icons/package";
+import PaintRoller from "lucide-react-native/icons/paint-roller";
+import Pen from "lucide-react-native/icons/pen";
+import Pill from "lucide-react-native/icons/pill";
+import Pizza from "lucide-react-native/icons/pizza";
+import Refrigerator from "lucide-react-native/icons/refrigerator";
+import Sandwich from "lucide-react-native/icons/sandwich";
+import Scissors from "lucide-react-native/icons/scissors";
+import Shirt from "lucide-react-native/icons/shirt";
+import ShoppingBag from "lucide-react-native/icons/shopping-bag";
+import Smartphone from "lucide-react-native/icons/smartphone";
+import Snowflake from "lucide-react-native/icons/snowflake";
+import Sofa from "lucide-react-native/icons/sofa";
+import Sparkles from "lucide-react-native/icons/sparkles";
+import SprayCan from "lucide-react-native/icons/spray-can";
+import Star from "lucide-react-native/icons/star";
+import Stethoscope from "lucide-react-native/icons/stethoscope";
+import Tablets from "lucide-react-native/icons/tablets";
+import Tag from "lucide-react-native/icons/tag";
+import Utensils from "lucide-react-native/icons/utensils";
+import Watch from "lucide-react-native/icons/watch";
+import Wheat from "lucide-react-native/icons/wheat";
+import Wine from "lucide-react-native/icons/wine";
+import Wrench from "lucide-react-native/icons/wrench";
+import Zap from "lucide-react-native/icons/zap";
 
 import { CATEGORY_ICON_NAMES, isCategoryIconName, type CategoryIconName } from "./category-icon-names";
 

@@ -1,5 +1,10 @@
 import { useRouter } from "expo-router";
-import { Archive, ChevronLeft, CircleAlert, Plus, Search, Tags } from "lucide-react-native";
+import Archive from "lucide-react-native/icons/archive";
+import ChevronLeft from "lucide-react-native/icons/chevron-left";
+import CircleAlert from "lucide-react-native/icons/circle-exclamation-point";
+import Plus from "lucide-react-native/icons/plus";
+import Search from "lucide-react-native/icons/search";
+import Tags from "lucide-react-native/icons/tags";
 import { Fragment, useState, type ReactNode } from "react";
 import { Alert, StyleSheet, View } from "react-native";
 

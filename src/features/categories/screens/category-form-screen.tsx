@@ -1,6 +1,11 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Archive, ArchiveRestore, Check, CircleAlert, Info, X } from "lucide-react-native";
+import Archive from "lucide-react-native/icons/archive";
+import ArchiveRestore from "lucide-react-native/icons/archive-arrow-up";
+import Check from "lucide-react-native/icons/check";
+import CircleAlert from "lucide-react-native/icons/circle-exclamation-point";
+import Info from "lucide-react-native/icons/info";
+import X from "lucide-react-native/icons/x";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

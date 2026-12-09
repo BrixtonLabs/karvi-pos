@@ -1,4 +1,9 @@
-import { ChartColumn, Settings, Store, Tags, Truck, Wallet } from "lucide-react-native";
+import ChartColumn from "lucide-react-native/icons/chart-column";
+import Settings from "lucide-react-native/icons/settings";
+import Store from "lucide-react-native/icons/store";
+import Tags from "lucide-react-native/icons/tags";
+import Truck from "lucide-react-native/icons/truck";
+import Wallet from "lucide-react-native/icons/wallet";
 
 import type { MenuItemData } from "@/components/ui";
 

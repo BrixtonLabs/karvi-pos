@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react-native";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 

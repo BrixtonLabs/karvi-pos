@@ -1,14 +1,12 @@
-import {
-  Coffee,
-  Hammer,
-  Pill,
-  Scissors,
-  Shirt,
-  ShoppingBasket,
-  Smartphone,
-  Store,
-  type LucideIcon,
-} from "lucide-react-native";
+import type { LucideIcon } from "lucide-react-native";
+import Coffee from "lucide-react-native/icons/coffee";
+import Hammer from "lucide-react-native/icons/hammer";
+import Pill from "lucide-react-native/icons/pill";
+import Scissors from "lucide-react-native/icons/scissors";
+import Shirt from "lucide-react-native/icons/shirt";
+import ShoppingBasket from "lucide-react-native/icons/shopping-basket";
+import Smartphone from "lucide-react-native/icons/smartphone";
+import Store from "lucide-react-native/icons/store";
 
 import { BUSINESS_TYPE_LABELS, BUSINESS_TYPES, type BusinessType } from "@/domain/business-type";
 
