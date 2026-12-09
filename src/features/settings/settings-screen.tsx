@@ -5,6 +5,7 @@ import { StyleSheet, View } from "react-native";
 import { IconButton, Screen, ScreenHeader, Section } from "@/components/ui";
 import { Spacing } from "@/constants/spacing";
 
+import { DeveloperTools } from "./components/developer-tools";
 import { ThemeSelector } from "./components/theme-selector";
 
 export function SettingsScreen() {
@@ -22,6 +23,11 @@ export function SettingsScreen() {
       <Section title="Appearance">
         <ThemeSelector />
       </Section>
+      {__DEV__ && (
+        <Section title="Developer">
+          <DeveloperTools />
+        </Section>
+      )}
     </Screen>
   );
 }

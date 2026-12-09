@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react-native";
-import { StyleSheet } from "react-native";
+import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 
+import { LoadingSpinner } from "@/components/feedback/loading-spinner";
 import { Radius, Spacing } from "@/constants/spacing";
 import { useThemeColors } from "@/hooks/use-theme-colors";
 
@@ -11,26 +12,55 @@ type ButtonProps = {
   label: string;
   icon?: LucideIcon;
   variant?: "primary" | "soft";
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "lg";
+  disabled?: boolean;
+  /** Shows a spinner and blocks presses. */
+  loading?: boolean;
+  style?: StyleProp<ViewStyle>;
   onPress?: () => void;
 };
 
-export function Button({ label, icon: Icon, variant = "primary", size = "md", onPress }: ButtonProps) {
+const sizeStyles = {
+  sm: { padding: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm }, icon: 16 },
+  md: { padding: { paddingHorizontal: Spacing.xl, paddingVertical: Spacing.md }, icon: 18 },
+  lg: { padding: { paddingHorizontal: Spacing.xl, minHeight: 52 }, icon: 20 },
+} as const;
+
+export function Button({
+  label,
+  icon: Icon,
+  variant = "primary",
+  size = "md",
+  disabled = false,
+  loading = false,
+  style,
+  onPress,
+}: ButtonProps) {
   const colors = useThemeColors();
   const isPrimary = variant === "primary";
   const foreground = isPrimary ? colors.onPrimary : colors.primary;
+  const inactive = disabled || loading;
 
   return (
     <PressableScale
       accessibilityRole="button"
+      accessibilityState={{ disabled: inactive, busy: loading }}
+      disabled={inactive}
+      pressedScale={inactive ? 1 : undefined}
       onPress={onPress}
       style={[
         styles.button,
-        size === "sm" ? styles.small : styles.medium,
+        sizeStyles[size].padding,
         { backgroundColor: isPrimary ? colors.primary : colors.accent },
+        disabled && !loading && styles.disabled,
+        style,
       ]}
     >
-      {Icon && <Icon size={size === "sm" ? 16 : 18} color={foreground} strokeWidth={2.4} />}
+      {loading ? (
+        <LoadingSpinner size={sizeStyles[size].icon} color={foreground} strokeWidth={2.5} />
+      ) : (
+        Icon && <Icon size={sizeStyles[size].icon} color={foreground} strokeWidth={2.4} />
+      )}
       <AppText variant="label" style={{ color: foreground }}>
         {label}
       </AppText>
@@ -46,12 +76,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     borderRadius: Radius.pill,
   },
-  small: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-  },
-  medium: {
-    paddingHorizontal: Spacing.xl,
-    paddingVertical: Spacing.md,
+  disabled: {
+    opacity: 0.45,
   },
 });
