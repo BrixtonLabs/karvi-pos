@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { Fragment } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -13,13 +14,14 @@ type MenuListProps = {
 
 export function MenuList({ items }: MenuListProps) {
   const colors = useThemeColors();
+  const router = useRouter();
 
   return (
     <Card style={styles.card}>
       {items.map((item, index) => (
         <Fragment key={item.title}>
           {index > 0 && <View style={[styles.divider, { backgroundColor: colors.border }]} />}
-          <MenuItem {...item} />
+          <MenuItem {...item} onPress={item.href ? () => router.navigate(item.href!) : undefined} />
         </Fragment>
       ))}
     </Card>

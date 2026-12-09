@@ -29,7 +29,7 @@ export function IconButton({ icon: Icon, label, filled = false, onPress }: IconB
           : { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth },
       ]}
     >
-      <Icon size={20} color={filled ? "#FFFFFF" : colors.text} strokeWidth={2.2} />
+      <Icon size={20} color={filled ? colors.onPrimary : colors.text} strokeWidth={2.2} />
     </PressableScale>
   );
 }

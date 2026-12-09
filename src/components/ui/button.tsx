@@ -18,7 +18,7 @@ type ButtonProps = {
 export function Button({ label, icon: Icon, variant = "primary", size = "md", onPress }: ButtonProps) {
   const colors = useThemeColors();
   const isPrimary = variant === "primary";
-  const foreground = isPrimary ? "#FFFFFF" : colors.primary;
+  const foreground = isPrimary ? colors.onPrimary : colors.primary;
 
   return (
     <PressableScale

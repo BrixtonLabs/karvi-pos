@@ -10,5 +10,5 @@ export const BUSINESS_MENU: readonly MenuItemData[] = [
 
 export const ACCOUNT_MENU: readonly MenuItemData[] = [
   { title: "Business profile", subtitle: "Name, address and currency", icon: Store },
-  { title: "Settings", subtitle: "Preferences and app settings", icon: Settings, tone: "warning" },
+  { title: "Settings", subtitle: "Preferences and app settings", icon: Settings, tone: "warning", href: "/settings" },
 ];

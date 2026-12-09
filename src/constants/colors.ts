@@ -3,6 +3,7 @@ export const Colors = {
     primary: "#EA580C",
     primaryDark: "#713F12",
     primaryLight: "#FB923C",
+    onPrimary: "#FFFFFF",
     accent: "#FFF0DF",
 
     background: "#FFFAF5",
@@ -14,6 +15,7 @@ export const Colors = {
     textMuted: "#A8A29E",
 
     border: "#F0E5D8",
+    shadow: "#292524",
 
     success: "#16A34A",
     warning: "#D97706",
@@ -25,6 +27,7 @@ export const Colors = {
     primary: "#FB923C",
     primaryDark: "#FDBA74",
     primaryLight: "#EA580C",
+    onPrimary: "#1C1917",
     accent: "#45230F",
 
     background: "#1C1917",
@@ -36,6 +39,7 @@ export const Colors = {
     textMuted: "#A8A29E",
 
     border: "#44403C",
+    shadow: "#000000",
 
     success: "#4ADE80",
     warning: "#FBBF24",

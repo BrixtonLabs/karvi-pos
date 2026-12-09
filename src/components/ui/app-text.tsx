@@ -26,7 +26,7 @@ export function AppText({ variant = "body", tone = "default", style, ...rest }: 
     secondary: colors.textSecondary,
     muted: colors.textMuted,
     primary: colors.primary,
-    inverse: "#FFFFFF",
+    inverse: colors.onPrimary,
   };
 
   return <Text style={[variants[variant], { color: toneColor[tone] }, style]} {...rest} />;

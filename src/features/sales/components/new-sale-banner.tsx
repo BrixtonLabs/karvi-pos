@@ -11,18 +11,18 @@ export function NewSaleBanner() {
 
   return (
     <PressableScale accessibilityRole="button" style={[styles.banner, { backgroundColor: colors.primary }]}>
-      <View style={[styles.icon, { backgroundColor: withAlpha("#FFFFFF", 0.2) }]}>
-        <ScanBarcode size={26} color="#FFFFFF" />
+      <View style={[styles.icon, { backgroundColor: withAlpha(colors.onPrimary, 0.2) }]}>
+        <ScanBarcode size={26} color={colors.onPrimary} />
       </View>
       <View style={styles.text}>
         <AppText variant="heading" tone="inverse">
           New sale
         </AppText>
-        <AppText variant="caption" style={{ color: withAlpha("#FFFFFF", 0.85) }}>
+        <AppText variant="caption" style={{ color: withAlpha(colors.onPrimary, 0.85) }}>
           Open the POS and start checkout
         </AppText>
       </View>
-      <ArrowRight size={22} color="#FFFFFF" />
+      <ArrowRight size={22} color={colors.onPrimary} />
     </PressableScale>
   );
 }

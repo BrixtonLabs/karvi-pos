@@ -9,12 +9,22 @@ import { RootStack } from "@/components/navigation/root-stack";
 import { AnimatedSplash } from "@/features/splash";
 import { useAppFonts } from "@/hooks/use-app-fonts";
 import { useThemeColors } from "@/hooks/use-theme-colors";
+import { ThemeProvider, useTheme } from "@/providers/theme-provider";
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  return (
+    <ThemeProvider>
+      <AppShell />
+    </ThemeProvider>
+  );
+}
+
+function AppShell() {
   const fontsReady = useAppFonts();
   const colors = useThemeColors();
+  const { colorScheme } = useTheme();
   const reveal = useSharedValue(0);
   const [splashVisible, setSplashVisible] = useState(true);
 
@@ -24,7 +34,7 @@ export default function RootLayout() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <StatusBar style={splashVisible ? "dark" : "auto"} />
+      <StatusBar style={splashVisible || colorScheme === "light" ? "dark" : "light"} />
       <AppReveal progress={reveal}>
         <RootStack />
       </AppReveal>

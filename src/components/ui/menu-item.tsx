@@ -1,3 +1,4 @@
+import type { Href } from "expo-router";
 import type { LucideIcon } from "lucide-react-native";
 import { ChevronRight } from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
@@ -15,6 +16,7 @@ export type MenuItemData = {
   subtitle?: string;
   icon: LucideIcon;
   tone?: Tone;
+  href?: Href;
 };
 
 type MenuItemProps = MenuItemData & {

@@ -20,6 +20,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: B
         {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
+          shadowColor: colors.shadow,
           paddingBottom: Math.max(insets.bottom, Spacing.md),
         },
       ]}
@@ -64,7 +65,6 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: B
 const styles = StyleSheet.create({
   container: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    shadowColor: "#292524",
     shadowOpacity: 0.06,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: -4 },
