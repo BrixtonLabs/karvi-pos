@@ -65,6 +65,8 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: B
 const styles = StyleSheet.create({
   container: {
     borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: Spacing.xs,
+    paddingHorizontal: Spacing.sm,
     shadowOpacity: 0.06,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: -4 },

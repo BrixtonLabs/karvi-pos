@@ -5,8 +5,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-na
 import { Radius } from "@/constants/spacing";
 import { useThemeColors } from "@/hooks/use-theme-colors";
 
-export const INDICATOR_WIDTH = 56;
-export const INDICATOR_HEIGHT = 32;
+export const INDICATOR_INSET = 4;
 
 const SLIDE_SPRING = { damping: 20, stiffness: 220, mass: 0.8 };
 
@@ -15,6 +14,7 @@ type TabIndicatorProps = {
   tabWidth: number;
 };
 
+/** Primary-colored pill that sits behind the active tab's icon and label and slides between tabs. */
 export function TabIndicator({ activeIndex, tabWidth }: TabIndicatorProps) {
   const colors = useThemeColors();
   const offset = useSharedValue(activeIndex * tabWidth);
@@ -24,21 +24,28 @@ export function TabIndicator({ activeIndex, tabWidth }: TabIndicatorProps) {
   }, [activeIndex, offset, tabWidth]);
 
   const slideStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: offset.get() + (tabWidth - INDICATOR_WIDTH) / 2 }],
+    transform: [{ translateX: offset.get() + INDICATOR_INSET }],
   }));
 
   if (tabWidth === 0) return null;
 
-  return <Animated.View style={[styles.indicator, { backgroundColor: colors.accent }, slideStyle]} />;
+  return (
+    <Animated.View
+      style={[
+        styles.indicator,
+        { width: tabWidth - INDICATOR_INSET * 2, backgroundColor: colors.primarySolid },
+        slideStyle,
+      ]}
+    />
+  );
 }
 
 const styles = StyleSheet.create({
   indicator: {
     position: "absolute",
-    top: 8,
+    top: INDICATOR_INSET,
+    bottom: 0,
     left: 0,
-    width: INDICATOR_WIDTH,
-    height: INDICATOR_HEIGHT,
-    borderRadius: Radius.pill,
+    borderRadius: Radius.lg,
   },
 });

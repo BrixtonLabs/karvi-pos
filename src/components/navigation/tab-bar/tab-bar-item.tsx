@@ -12,9 +12,8 @@ import Animated, {
 import { FontFamily } from "@/constants/typography";
 import { useThemeColors } from "@/hooks/use-theme-colors";
 
-import { INDICATOR_HEIGHT } from "./tab-indicator";
-
 const ICON_SIZE = 22;
+const ACTIVE_COLOR = "#FFFFFF";
 
 type TabBarItemProps = {
   label: string;
@@ -33,14 +32,14 @@ export function TabBarItem({ label, icon: Icon, focused, onPress, onLongPress }:
   }, [focused, progress]);
 
   const iconStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: interpolate(progress.get(), [0, 1], [1, 1.08]) }],
+    transform: [{ scale: interpolate(progress.get(), [0, 1], [1, 1.06]) }],
   }));
 
   const activeIconStyle = useAnimatedStyle(() => ({ opacity: progress.get() }));
   const idleIconStyle = useAnimatedStyle(() => ({ opacity: 1 - progress.get() }));
 
   const labelStyle = useAnimatedStyle(() => ({
-    color: interpolateColor(progress.get(), [0, 1], [colors.textMuted, colors.primary]),
+    color: interpolateColor(progress.get(), [0, 1], [colors.textMuted, ACTIVE_COLOR]),
   }));
 
   return (
@@ -57,7 +56,7 @@ export function TabBarItem({ label, icon: Icon, focused, onPress, onLongPress }:
           <Icon size={ICON_SIZE} color={colors.textMuted} strokeWidth={2} />
         </Animated.View>
         <Animated.View style={[styles.icon, activeIconStyle]}>
-          <Icon size={ICON_SIZE} color={colors.primary} strokeWidth={2.4} />
+          <Icon size={ICON_SIZE} color={ACTIVE_COLOR} strokeWidth={2.4} />
         </Animated.View>
         <View style={styles.iconSpacer} />
       </Animated.View>
@@ -75,11 +74,12 @@ const styles = StyleSheet.create({
   item: {
     flex: 1,
     alignItems: "center",
-    paddingTop: 8,
+    paddingTop: 12,
+    paddingBottom: 8,
+    paddingHorizontal: 6,
     gap: 4,
   },
   iconSlot: {
-    height: INDICATOR_HEIGHT,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -92,5 +92,6 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 11,
+    lineHeight: 14,
   },
 });
