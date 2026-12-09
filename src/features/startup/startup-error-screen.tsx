@@ -7,7 +7,6 @@ import { Spacing } from "@/constants/spacing";
 import { useThemeColors } from "@/hooks/use-theme-colors";
 import { useAppStore } from "@/stores/app-store";
 
-/** Shown instead of the app when local database initialization fails. */
 export function StartupErrorScreen() {
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();

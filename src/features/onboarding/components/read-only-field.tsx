@@ -11,7 +11,6 @@ type ReadOnlyFieldProps = {
   icon: LucideIcon;
 };
 
-/** A settled value shown in field form (e.g. country while only Nepal is supported). */
 export function ReadOnlyField({ label, value, icon: Icon }: ReadOnlyFieldProps) {
   const colors = useThemeColors();
 

@@ -8,10 +8,6 @@ import { completeOnboarding } from "../services/onboarding.service";
 
 export const ONBOARDING_SAVE_ERROR = "We couldn't save your business. Your details are still here — please try again.";
 
-/**
- * Saves the onboarding form. On success the app store gets the new business, which flips
- * the root navigator's guards from onboarding to the main tabs (no manual navigation).
- */
 export function useOnboarding() {
   const setActiveBusiness = useAppStore((state) => state.setActiveBusiness);
 

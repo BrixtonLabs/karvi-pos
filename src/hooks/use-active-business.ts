@@ -2,7 +2,6 @@ import { useShallow } from "zustand/react/shallow";
 
 import { useAppStore } from "@/stores/app-store";
 
-/** The business the app is currently working with, loaded from SQLite at startup. */
 export function useActiveBusiness() {
   return useAppStore(
     useShallow((state) => ({

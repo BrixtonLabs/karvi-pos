@@ -3,12 +3,6 @@ import { getActiveBusiness, getAllBusinesses, setActiveBusiness } from "@/databa
 import type { Database } from "@/database/types/database.types";
 import type { Business } from "@/domain/business";
 
-/**
- * Resolves the business the app should open with, or null when onboarding is still needed.
- *
- * If onboarding finished but the active-business pointer is missing or stale (for example
- * that business was removed), it falls back to the oldest business and repairs the pointer.
- */
 export async function loadActiveBusiness(db: Database): Promise<Business | null> {
   if (!(await isOnboardingCompleted(db))) return null;
 

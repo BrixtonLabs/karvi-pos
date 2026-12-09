@@ -6,14 +6,11 @@ export const SPLASH_LOGO_WIDTH = 180;
 
 export type SplashPalette = {
   background: string;
-  /** Corner blob, clouds and skyline buildings. */
   backdrop: string;
   skylineWindow: string;
   wordmark: string;
 };
 
-// Backgrounds must match the native splash in app.json (expo-splash-screen `backgroundColor` / `dark.backgroundColor`)
-// so the hand-off from the native splash to this animated one is seamless.
 export const SplashColors: Record<ColorScheme, SplashPalette> = {
   light: {
     background: Colors.light.background,

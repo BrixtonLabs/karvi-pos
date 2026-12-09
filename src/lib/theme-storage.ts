@@ -8,7 +8,6 @@ function isThemePreference(value: unknown): value is ThemePreference {
   return value === "light" || value === "dark" || value === "system";
 }
 
-/** Synchronous so the saved theme is applied on the very first render (no flash). */
 export function loadThemePreference(): ThemePreference {
   try {
     const value = Storage.getItemSync(THEME_KEY);
@@ -22,6 +21,5 @@ export function saveThemePreference(preference: ThemePreference): void {
   try {
     Storage.setItemSync(THEME_KEY, preference);
   } catch {
-    // Persisting is best-effort; the in-memory preference still applies.
   }
 }

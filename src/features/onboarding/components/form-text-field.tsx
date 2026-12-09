@@ -9,11 +9,9 @@ type StringField = FieldPathByValue<OnboardingFormInput, string>;
 
 type FormTextFieldProps = Omit<ComponentProps<typeof TextField>, "value" | "onChangeText" | "onBlur" | "error" | "ref"> & {
   name: StringField;
-  /** Field to focus when the keyboard's "next" key is pressed. */
   nextField?: StringField;
 };
 
-/** TextField bound to the onboarding form; shows the field's validation error inline. */
 export function FormTextField({ name, nextField, ...props }: FormTextFieldProps) {
   const { control, setFocus } = useFormContext<OnboardingFormInput>();
   const {

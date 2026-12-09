@@ -14,7 +14,6 @@ type ButtonProps = {
   variant?: "primary" | "soft";
   size?: "sm" | "md" | "lg";
   disabled?: boolean;
-  /** Shows a spinner and blocks presses. */
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
   onPress?: () => void;

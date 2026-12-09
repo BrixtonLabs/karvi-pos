@@ -16,11 +16,6 @@ async function openAndInitialize(): Promise<Database> {
   return db;
 }
 
-/**
- * The app's single, initialized database. The first call opens SQLite, runs migrations
- * and seeds; concurrent and later calls share that same promise, so initialization never
- * runs twice. A failure clears the cached promise so the next call retries.
- */
 export function getDatabase(): Promise<Database> {
   if (!databasePromise) {
     databasePromise = openAndInitialize().catch((error: unknown) => {
@@ -31,7 +26,6 @@ export function getDatabase(): Promise<Database> {
   return databasePromise;
 }
 
-/** Development only: wipes all local data and re-runs migrations and seeds. */
 export async function resetDatabase(): Promise<void> {
   const db = await getDatabase();
   await dropAllTables(db);

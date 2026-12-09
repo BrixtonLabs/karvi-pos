@@ -7,10 +7,8 @@ import { loadActiveBusiness } from "@/features/business/business.service";
 export type AppStatus = "loading" | "ready" | "error";
 
 type AppState = {
-  /** Startup state: `ready` only once SQLite is migrated/seeded and the active business is resolved. */
   status: AppStatus;
   error: string | null;
-  /** In-memory mirror of the active business. SQLite remains the source of truth. */
   activeBusiness: Business | null;
   refreshing: boolean;
   refreshError: string | null;
@@ -36,8 +34,6 @@ export const useAppStore = create<AppState>()((set) => ({
   refreshError: null,
 
   initialize: () => {
-    // Shared promise: React strict-mode double effects or a fast double-tap on Retry
-    // must not start a second bootstrap.
     initializing ??= (async () => {
       set({ status: "loading", error: null });
       try {
@@ -71,7 +67,6 @@ export const useAppStore = create<AppState>()((set) => ({
   resetLocalData: async () => {
     await resetDatabase();
     const db = await getDatabase();
-    // Status stays "ready": clearing the business flips the navigator guard to onboarding.
     set({ activeBusiness: await loadActiveBusiness(db) });
   },
 }));
