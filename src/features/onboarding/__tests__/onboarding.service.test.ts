@@ -15,12 +15,11 @@ function formValues(overrides: Partial<OnboardingFormInput> = {}): OnboardingFor
   return {
     ...(ONBOARDING_DEFAULT_VALUES as OnboardingFormInput),
     name: "Sharma General Store",
-    businessType: "grocery",
+    businessType: "grocery_general_store",
     ...overrides,
   };
 }
 
-/** Wraps a database so statements matching `pattern` fail inside transactions. */
 function failingOn(db: Database, pattern: RegExp): Database {
   return {
     ...db,
@@ -66,7 +65,7 @@ describe("completeOnboarding", () => {
     expect(business.id).toMatch(UUID);
     expect(business).toMatchObject({
       name: "Sharma General Store",
-      businessType: "grocery",
+      businessType: "grocery_general_store",
       ownerName: "Ram Sharma",
       phone: "+977 9800000000",
       email: "ram@example.com",
@@ -84,13 +83,18 @@ describe("completeOnboarding", () => {
 
     expect(await getMetadata(db, METADATA_KEYS.activeBusinessId)).toBe(business.id);
     expect(await getMetadata(db, METADATA_KEYS.onboardingCompleted)).toBe("1");
-    expect(await getCategoriesByBusiness(db, business.id)).toHaveLength(9);
+
+    const categories = await getCategoriesByBusiness(db, business.id);
+    expect(categories).toHaveLength(9);
+    expect(categories.every((c) => c.templateId?.startsWith("tpl_grocery_general_store_") && c.isDefault && c.isActive)).toBe(true);
+    const total = await db.getFirst<{ n: number }>("SELECT COUNT(*) AS n FROM categories");
+    expect(total?.n).toBe(9);
   });
 
   it("skips onboarding on the next launch", async () => {
     const business = await completeOnboarding(db, formValues());
 
-    await initializeDatabase(db); // simulated relaunch
+    await initializeDatabase(db);
     const loaded = await loadActiveBusiness(db);
 
     expect(loaded?.id).toBe(business.id);
