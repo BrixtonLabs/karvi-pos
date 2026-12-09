@@ -1,5 +1,8 @@
 import type { LucideIcon } from "lucide-react-native";
-import { Check, Moon, Smartphone, Sun } from "lucide-react-native";
+import Check from "lucide-react-native/icons/check";
+import Moon from "lucide-react-native/icons/moon";
+import Smartphone from "lucide-react-native/icons/smartphone";
+import Sun from "lucide-react-native/icons/sun";
 import { Fragment } from "react";
 import { StyleSheet, View } from "react-native";
 

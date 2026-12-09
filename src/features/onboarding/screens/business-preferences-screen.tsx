@@ -1,5 +1,7 @@
 import { useRouter } from "expo-router";
-import { ChevronLeft, CircleAlert, Rocket } from "lucide-react-native";
+import ChevronLeft from "lucide-react-native/icons/chevron-left";
+import CircleAlert from "lucide-react-native/icons/circle-exclamation-point";
+import Rocket from "lucide-react-native/icons/rocket";
 import { useFormContext } from "react-hook-form";
 import { StyleSheet, View } from "react-native";
 

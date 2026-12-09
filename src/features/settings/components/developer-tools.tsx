@@ -1,4 +1,4 @@
-import { DatabaseZap } from "lucide-react-native";
+import DatabaseZap from "lucide-react-native/icons/database-zap";
 import { Alert } from "react-native";
 
 import { MenuItem } from "@/components/ui";

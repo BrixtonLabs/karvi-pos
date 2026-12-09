@@ -1,4 +1,10 @@
-import { Banknote, Globe, Mail, MapPin, Phone, Store, User } from "lucide-react-native";
+import Banknote from "lucide-react-native/icons/banknote";
+import Globe from "lucide-react-native/icons/globe";
+import Mail from "lucide-react-native/icons/mail";
+import MapPin from "lucide-react-native/icons/map-pin";
+import Phone from "lucide-react-native/icons/phone";
+import Store from "lucide-react-native/icons/store";
+import User from "lucide-react-native/icons/user";
 import { StyleSheet, View } from "react-native";
 import { useController, useFormContext, useWatch } from "react-hook-form";
 

@@ -1,4 +1,8 @@
-import { Bell, Boxes, Clock, Percent, Receipt } from "lucide-react-native";
+import Bell from "lucide-react-native/icons/bell";
+import Boxes from "lucide-react-native/icons/boxes";
+import Clock from "lucide-react-native/icons/clock";
+import Percent from "lucide-react-native/icons/percent";
+import Receipt from "lucide-react-native/icons/receipt";
 import type { ComponentProps } from "react";
 import { StyleSheet, View } from "react-native";
 import { useController, useFormContext, useWatch, type FieldPathByValue } from "react-hook-form";

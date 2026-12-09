@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { ChevronLeft } from "lucide-react-native";
+import ChevronLeft from "lucide-react-native/icons/chevron-left";
 import { StyleSheet, View } from "react-native";
 
 import { IconButton, Screen, ScreenHeader, Section } from "@/components/ui";

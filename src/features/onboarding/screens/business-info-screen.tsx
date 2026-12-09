@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { ArrowRight } from "lucide-react-native";
+import ArrowRight from "lucide-react-native/icons/arrow-right";
 import { useFormContext, useWatch } from "react-hook-form";
 
 import { AppText, Button } from "@/components/ui";

@@ -1,4 +1,5 @@
-import { DatabaseZap, RotateCw } from "lucide-react-native";
+import DatabaseZap from "lucide-react-native/icons/database-zap";
+import RotateCw from "lucide-react-native/icons/rotate-cw";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
