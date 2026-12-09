@@ -21,7 +21,9 @@ export function QuickActions() {
 const styles = StyleSheet.create({
   card: {
     flexDirection: "row",
+    alignItems: "flex-start",
+    gap: Spacing.sm,
     paddingVertical: Spacing.lg,
-    paddingHorizontal: Spacing.sm,
+    paddingHorizontal: Spacing.md,
   },
 });
