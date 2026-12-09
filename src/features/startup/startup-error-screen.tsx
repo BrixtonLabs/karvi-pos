@@ -1,4 +1,5 @@
-import { DatabaseZap, RotateCw } from "lucide-react-native";
+import DatabaseZap from "lucide-react-native/icons/database-zap";
+import RotateCw from "lucide-react-native/icons/rotate-cw";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -7,7 +8,6 @@ import { Spacing } from "@/constants/spacing";
 import { useThemeColors } from "@/hooks/use-theme-colors";
 import { useAppStore } from "@/stores/app-store";
 
-/** Shown instead of the app when local database initialization fails. */
 export function StartupErrorScreen() {
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();

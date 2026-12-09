@@ -1,4 +1,9 @@
-import { House, LayoutGrid, Package, ShoppingCart, Users, type LucideIcon } from "lucide-react-native";
+import type { LucideIcon } from "lucide-react-native";
+import House from "lucide-react-native/icons/house";
+import LayoutGrid from "lucide-react-native/icons/layout-grid";
+import Package from "lucide-react-native/icons/package";
+import ShoppingCart from "lucide-react-native/icons/shopping-cart";
+import Users from "lucide-react-native/icons/users";
 
 export type TabRoute = {
   name: string;

@@ -7,7 +7,6 @@ export type Unit = {
   name: string;
   symbol: string;
   unitType: UnitType;
-  /** True for the built-in units seeded on first launch. */
   isDefault: boolean;
   isActive: boolean;
   createdAt: string;

@@ -1,5 +1,12 @@
 import type { Href } from "expo-router";
-import { Package, PackagePlus, ReceiptText, ShoppingCart, TrendingUp, TriangleAlert, UserPlus, Wallet } from "lucide-react-native";
+import Package from "lucide-react-native/icons/package";
+import PackagePlus from "lucide-react-native/icons/package-plus";
+import ReceiptText from "lucide-react-native/icons/receipt-text";
+import ShoppingCart from "lucide-react-native/icons/shopping-cart";
+import TrendingUp from "lucide-react-native/icons/trending-up";
+import TriangleAlert from "lucide-react-native/icons/triangle-exclamation-point";
+import UserPlus from "lucide-react-native/icons/user-plus";
+import Wallet from "lucide-react-native/icons/wallet";
 
 import type { QuickActionData, StatItem } from "@/components/ui";
 import { formatCurrency } from "@/lib/format";

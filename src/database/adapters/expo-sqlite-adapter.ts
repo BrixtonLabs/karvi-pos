@@ -18,15 +18,6 @@ function createExecutor(native: SQLiteDatabase): SqlExecutor {
   };
 }
 
-/**
- * Wraps an expo-sqlite connection in the app's `Database` contract.
- *
- * Transactions use `withTransactionAsync` on the main connection (not
- * `withExclusiveTransactionAsync`, which opens a second connection where
- * `PRAGMA foreign_keys` would be off). Because that transaction is not exclusive,
- * every top-level operation goes through a serial queue: nothing outside a
- * transaction can interleave with the statements inside it.
- */
 export function createExpoSqliteAdapter(native: SQLiteDatabase): Database {
   const executor = createExecutor(native);
   let queue: Promise<unknown> = Promise.resolve();

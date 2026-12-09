@@ -1,4 +1,7 @@
-import { Banknote, HandCoins, ReceiptText, Users } from "lucide-react-native";
+import Banknote from "lucide-react-native/icons/banknote";
+import HandCoins from "lucide-react-native/icons/hand-coins";
+import ReceiptText from "lucide-react-native/icons/receipt-text";
+import Users from "lucide-react-native/icons/users";
 
 import type { StatItem } from "@/components/ui";
 import { formatCurrency } from "@/lib/format";

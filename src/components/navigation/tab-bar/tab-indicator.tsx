@@ -14,7 +14,6 @@ type TabIndicatorProps = {
   tabWidth: number;
 };
 
-/** Primary-colored pill that sits behind the active tab's icon and label and slides between tabs. */
 export function TabIndicator({ activeIndex, tabWidth }: TabIndicatorProps) {
   const colors = useThemeColors();
   const offset = useSharedValue(activeIndex * tabWidth);

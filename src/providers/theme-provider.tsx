@@ -23,8 +23,6 @@ export function ThemeProvider({ children }: PropsWithChildren) {
     saveThemePreference(next);
   }, []);
 
-  // On native, also override the OS-level appearance so native UI
-  // (alerts, keyboard, date pickers) matches. react-native-web has no override.
   useEffect(() => {
     if (Platform.OS === "web") return;
     Appearance.setColorScheme(preference === "system" ? "unspecified" : preference);

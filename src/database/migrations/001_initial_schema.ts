@@ -46,8 +46,6 @@ export const initialSchema: Migration = {
 
       CREATE INDEX idx_categories_business_active ON categories (business_id, is_active);
 
-      -- A template can be copied into a business at most once, so re-seeding never
-      -- duplicates (or overwrites) a category the user has since renamed.
       CREATE UNIQUE INDEX idx_categories_business_template
         ON categories (business_id, template_key)
         WHERE template_key IS NOT NULL;

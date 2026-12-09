@@ -18,7 +18,7 @@ function toBusiness(row: BusinessRow): Business {
     id: row.id,
     name: row.name,
     businessType: isBusinessType(row.business_type) ? row.business_type : "other",
-    ownerName: row.owner_name,
+    ownerId: row.owner_id,
     phone: row.phone,
     email: row.email,
     country: row.country,
@@ -42,7 +42,7 @@ export async function createBusiness(db: SqlExecutor, input: NewBusiness): Promi
 
   await db.run(
     `INSERT INTO businesses (
-       id, name, business_type, owner_name, phone, email, country, currency, timezone, address,
+       id, name, business_type, owner_id, phone, email, country, currency, timezone, address,
        tax_enabled, default_tax_rate, stock_tracking_enabled, low_stock_alert_enabled,
        onboarding_completed, created_at, updated_at
      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -50,7 +50,7 @@ export async function createBusiness(db: SqlExecutor, input: NewBusiness): Promi
       id,
       input.name.trim(),
       input.businessType,
-      emptyToNull(input.ownerName),
+      input.ownerId ?? null,
       emptyToNull(input.phone),
       emptyToNull(input.email),
       input.country ?? DEFAULT_COUNTRY,
@@ -78,11 +78,15 @@ export async function getBusinessById(db: SqlExecutor, id: string): Promise<Busi
 }
 
 export async function getAllBusinesses(db: SqlExecutor): Promise<Business[]> {
-  const rows = await db.getAll<BusinessRow>("SELECT * FROM businesses ORDER BY created_at ASC");
+  const rows = await db.getAll<BusinessRow>("SELECT * FROM businesses ORDER BY created_at ASC, rowid ASC");
   return rows.map(toBusiness);
 }
 
-/** The business referenced by `active_business_id`, or null when none is set or it no longer exists. */
+export async function getBusinessesByOwner(db: SqlExecutor, ownerId: string): Promise<Business[]> {
+  const rows = await db.getAll<BusinessRow>("SELECT * FROM businesses WHERE owner_id = ? ORDER BY created_at ASC, rowid ASC", [ownerId]);
+  return rows.map(toBusiness);
+}
+
 export async function getActiveBusiness(db: SqlExecutor): Promise<Business | null> {
   const activeId = await getMetadata(db, METADATA_KEYS.activeBusinessId);
   return activeId ? getBusinessById(db, activeId) : null;
@@ -95,7 +99,7 @@ export async function setActiveBusiness(db: SqlExecutor, businessId: string): Pr
 const COLUMN_BY_FIELD: Record<keyof BusinessUpdate, string> = {
   name: "name",
   businessType: "business_type",
-  ownerName: "owner_name",
+  ownerId: "owner_id",
   phone: "phone",
   email: "email",
   country: "country",

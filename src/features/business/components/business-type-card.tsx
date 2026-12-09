@@ -1,11 +1,11 @@
-import { Check } from "lucide-react-native";
+import Check from "lucide-react-native/icons/check";
 import { StyleSheet, View } from "react-native";
 
 import { AppText, PressableScale } from "@/components/ui";
 import { Radius, Spacing } from "@/constants/spacing";
 import { useThemeColors } from "@/hooks/use-theme-colors";
 
-import type { BusinessTypeOption } from "@/features/business/business-type-options";
+import type { BusinessTypeOption } from "../business-type-options";
 
 type BusinessTypeCardProps = {
   option: BusinessTypeOption;

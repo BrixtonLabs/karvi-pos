@@ -1,10 +1,10 @@
 export const BUSINESS_TYPES = [
-  "grocery",
-  "clothing",
+  "grocery_general_store",
+  "clothing_fashion",
   "electronics",
   "pharmacy",
-  "restaurant",
-  "beauty",
+  "restaurant_cafe",
+  "beauty_salon",
   "hardware",
   "other",
 ] as const;
@@ -12,12 +12,12 @@ export const BUSINESS_TYPES = [
 export type BusinessType = (typeof BUSINESS_TYPES)[number];
 
 export const BUSINESS_TYPE_LABELS: Record<BusinessType, string> = {
-  grocery: "Grocery / General Store",
-  clothing: "Clothing & Fashion",
+  grocery_general_store: "Grocery / General Store",
+  clothing_fashion: "Clothing & Fashion",
   electronics: "Electronics",
   pharmacy: "Pharmacy",
-  restaurant: "Restaurant / Cafe",
-  beauty: "Beauty & Salon",
+  restaurant_cafe: "Restaurant / Cafe",
+  beauty_salon: "Beauty & Salon",
   hardware: "Hardware",
   other: "Other",
 };

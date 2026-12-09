@@ -10,7 +10,7 @@ import {
 const valid: OnboardingFormInput = {
   ...(ONBOARDING_DEFAULT_VALUES as OnboardingFormInput),
   name: "Sharma General Store",
-  businessType: "grocery",
+  businessType: "grocery_general_store",
 };
 
 function errorPaths(result: { success: boolean; error?: { issues: { path: PropertyKey[] }[] } }) {
