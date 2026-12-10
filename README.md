@@ -1,8 +1,21 @@
+<div align="center">
+
+<img src="assets/images/icons/icon.png" alt="Karvi app icon" width="120" height="120">
+
 # Karvi
 
 **Business, Simplified.**
 
+A simple point of sale and business management app for small shops.
+
 [![CI](https://github.com/BrixtonLabs/karvi-pos/actions/workflows/ci.yml/badge.svg)](https://github.com/BrixtonLabs/karvi-pos/actions/workflows/ci.yml)
+![Platform](https://img.shields.io/badge/platform-Android-3DDC84)
+![Expo SDK 58](https://img.shields.io/badge/Expo_SDK-58-000020)
+![Offline first](https://img.shields.io/badge/offline-first-F97316)
+
+</div>
+
+---
 
 Karvi is an offline-first point of sale (POS) and business management app for small businesses. It helps shop owners set up their business, organise their products and, as development continues, record sales, track stock and manage customer credit, all from their phone.
 
