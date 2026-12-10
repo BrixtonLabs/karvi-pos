@@ -16,6 +16,7 @@ export function RootStack({ hasBusiness }: RootStackProps) {
         <Stack.Screen name="settings" />
         <Stack.Screen name="categories" />
         <Stack.Screen name="business" />
+        <Stack.Screen name="product" />
       </Stack.Protected>
       <Stack.Protected guard={!hasBusiness}>
         <Stack.Screen name="onboarding" options={{ animation: "fade" }} />
