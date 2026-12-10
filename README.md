@@ -1,8 +1,22 @@
+<div align="center">
+
+<img src="assets/images/icons/icon.png" alt="Karvi app icon" width="120" height="120">
+
 # Karvi
 
 **Business, Simplified.**
 
+A simple point of sale and business management app for small shops.
+
 [![CI](https://github.com/BrixtonLabs/karvi-pos/actions/workflows/ci.yml/badge.svg)](https://github.com/BrixtonLabs/karvi-pos/actions/workflows/ci.yml)
+![Platform](https://img.shields.io/badge/platform-Android-3DDC84)
+![Expo SDK 58](https://img.shields.io/badge/Expo_SDK-58-000020)
+![Offline first](https://img.shields.io/badge/offline-first-F97316)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-blue)](LICENSE)
+
+</div>
+
+---
 
 Karvi is an offline-first point of sale (POS) and business management app for small businesses. It helps shop owners set up their business, organise their products and, as development continues, record sales, track stock and manage customer credit, all from their phone.
 
@@ -137,4 +151,10 @@ Pull requests go into `main`. Releases are automated: when maintainers promote `
 
 ## License
 
-Karvi does not have a license yet. Until the repository owner adds one, the source code is publicly visible but is **not** open source: all rights are reserved and it may not be used, copied or modified without permission.
+Copyright 2026 Brixton Labs.
+
+Karvi is open source under the [Apache License 2.0](LICENSE). You may use, modify and distribute it, including commercially, as long as you keep the license and copyright notices and state the changes you made.
+
+The license does not grant rights to the Karvi name or logo. Forks must use their own name and branding.
+
+By contributing, you agree that your contributions are licensed under the same license.
