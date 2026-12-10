@@ -3,10 +3,13 @@ name: CI
 on:
   pull_request:
     branches:
+      - staging
+      - prod
       - main
   push:
     branches:
       - main
+  workflow_call:
 
 permissions:
   contents: read
@@ -26,17 +29,17 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
         with:
           version: 12.18.0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 26
           cache: pnpm
@@ -60,3 +63,7 @@ jobs:
       - name: Test
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm test --ci
+
+      - name: Test release scripts
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm test:scripts
