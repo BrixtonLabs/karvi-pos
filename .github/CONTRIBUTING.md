@@ -174,3 +174,7 @@ Shop owners keep their real records on their devices. A broken migration can des
 4. **Each migration runs in a transaction**, so it either fully applies or not at all. Do not start your own transaction inside it.
 5. **Add a test** in `src/database/__tests__/` that builds a database at the previous version, inserts realistic data, runs the migration and checks that the data survived.
 6. Describe the migration in the pull request and in [docs/DATABASE.md](../docs/DATABASE.md).
+
+## License
+
+By contributing to Karvi, you agree that your contributions are licensed under the [Apache License 2.0](../LICENSE), the same license as the project.
