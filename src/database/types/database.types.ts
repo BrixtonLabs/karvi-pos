@@ -82,3 +82,28 @@ export type UnitRow = {
   created_at: string;
   updated_at: string;
 };
+
+export type ProductRow = {
+  id: string;
+  business_id: string;
+  category_id: string | null;
+  unit_id: string | null;
+  name: string;
+  sku: string | null;
+  barcode: string | null;
+  description: string | null;
+  cost_price: number;
+  selling_price: number;
+  image_uri: string | null;
+  track_stock: SqlBoolean;
+  is_active: SqlBoolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ProductWithRelationsRow = ProductRow & {
+  category_name: string | null;
+  category_active: SqlBoolean | null;
+  unit_name: string | null;
+  unit_symbol: string | null;
+};
