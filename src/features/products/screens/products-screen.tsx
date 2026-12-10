@@ -18,7 +18,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useThemeColors } from "@/hooks/use-theme-colors";
 import { useAppStore } from "@/stores/app-store";
 
-import { ProductActionsSheet } from "../components/product-actions-sheet";
+import { useProductActionsSheet } from "../components/product-actions-sheet";
 import { ProductCard } from "../components/product-card";
 import { useProductActions, useProductCounts, useProducts } from "../hooks/use-products";
 import { ProductValidationError } from "../services/product.service";
@@ -93,14 +93,18 @@ export function ProductsScreen() {
   );
   const restoreProduct = useCallback((product: ProductWithRelations) => void changeArchived(product, false), [changeArchived]);
 
-  const [menuProduct, setMenuProduct] = useState<ProductWithRelations | null>(null);
-  const closeMenu = useCallback(() => setMenuProduct(null), []);
+  const showActions = useProductActionsSheet(currency, {
+    onView: openProduct,
+    onEdit: editProduct,
+    onArchive: confirmArchive,
+    onRestore: restoreProduct,
+  });
 
   const renderItem = useCallback(
     ({ item }: { item: ProductWithRelations }) => (
-      <ProductCard product={item} currency={currency} onOpen={openProduct} onMore={setMenuProduct} />
+      <ProductCard product={item} currency={currency} onOpen={openProduct} onMore={showActions} />
     ),
-    [currency, openProduct],
+    [currency, openProduct, showActions],
   );
 
   const activeCount = counts?.active ?? 0;
@@ -196,15 +200,6 @@ export function ProductsScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} colors={[colors.primarySolid]} />
         }
         accessibilityLabel={filtered ? "Filtered products" : "Products"}
-      />
-      <ProductActionsSheet
-        product={menuProduct}
-        currency={currency}
-        onClose={closeMenu}
-        onView={openProduct}
-        onEdit={editProduct}
-        onArchive={confirmArchive}
-        onRestore={restoreProduct}
       />
     </View>
   );
