@@ -1,0 +1,76 @@
+name: Bug report
+description: Report something in Karvi that is broken or behaves unexpectedly.
+title: "[Bug]: "
+labels:
+  - bug
+  - "status: needs triage"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug. Please search [existing issues](https://github.com/BrixtonLabs/karvi-pos/issues) first.
+
+        **Do not report security vulnerabilities here.** Follow the [security policy](https://github.com/BrixtonLabs/karvi-pos/blob/HEAD/.github/SECURITY.md) instead.
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: A clear summary of the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The exact steps that cause the problem.
+      placeholder: |
+        1. Open Products
+        2. Tap the ⋮ button on a product
+        3. Choose Archive
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: What actually happened.
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and operating system
+      description: Phone or emulator model and OS version.
+      placeholder: Pixel 8, Android 16
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: The Karvi release or build you are using, such as v0.2.0-rc.1, or the commit if you built it yourself.
+    validations:
+      required: true
+  - type: textarea
+    id: media
+    attributes:
+      label: Screenshots or recordings
+      description: Drag images or videos here if they help explain the problem. Remove any personal or business data first.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or error messages
+      description: Paste any error text or logs. They are formatted as code automatically.
+      render: shell
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Anything else that might help, such as whether it happens every time.

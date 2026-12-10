@@ -3,7 +3,7 @@
     "name": "Karvi",
     "slug": "karvi",
     "description": "Karvi - Business, Simplified. A simple POS and business management app for small businesses. Record sales, manage products and customers, and track your business in one place.",
-    "version": "1.0.0",
+    "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icons/icon.png",
     "scheme": "karvi",

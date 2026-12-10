@@ -1,0 +1,84 @@
+name: Staging Pre-release
+
+on:
+  push:
+    branches:
+      - staging
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-staging
+  cancel-in-progress: false
+
+jobs:
+  quality-gates:
+    name: Quality Gates
+    uses: ./.github/workflows/ci.yml
+
+  pre-release:
+    name: Publish pre-release
+    needs: quality-gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout tested commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 26
+
+      - name: Plan pre-release
+        id: plan
+        run: node scripts/release/plan.mjs staging
+
+      - name: Check for an existing release
+        id: existing
+        if: steps.plan.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.plan.outputs.tag }}
+        run: |
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::notice::Release $RELEASE_TAG already exists. Nothing to do."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Write release notes
+        if: steps.plan.outputs.release == 'true' && steps.existing.outputs.exists == 'false'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.plan.outputs.tag }}
+          RELEASE_SHA: ${{ steps.plan.outputs.sha }}
+          RELEASE_VERSION: ${{ steps.plan.outputs.version }}
+          PREVIOUS_TAG: ${{ steps.plan.outputs.previous_tag }}
+        run: node scripts/release/notes.mjs staging "$RUNNER_TEMP/release-notes.md"
+
+      - name: Publish pre-release
+        if: steps.plan.outputs.release == 'true' && steps.existing.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.plan.outputs.tag }}
+          RELEASE_SHA: ${{ steps.plan.outputs.sha }}
+          EXISTING_TAG: ${{ steps.plan.outputs.existing_tag }}
+        run: |
+          args=(--repo "$GITHUB_REPOSITORY" --title "$RELEASE_TAG" --notes-file "$RUNNER_TEMP/release-notes.md" --prerelease --latest=false)
+          if [ "$EXISTING_TAG" = "true" ]; then
+            args+=(--verify-tag)
+          else
+            args+=(--target "$RELEASE_SHA")
+          fi
+          gh release create "$RELEASE_TAG" "${args[@]}"
+          echo "### Published pre-release $RELEASE_TAG" >> "$GITHUB_STEP_SUMMARY"
