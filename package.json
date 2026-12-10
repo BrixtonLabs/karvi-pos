@@ -1,6 +1,6 @@
 {
   "name": "karvi",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "Karvi - Business, Simplified. POS & Business Management app.",
   "main": "expo-router/entry",
   "dependencies": {
