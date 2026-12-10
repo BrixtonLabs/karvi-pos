@@ -24,6 +24,9 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
+      tag: ${{ steps.plan.outputs.tag }}
 
     steps:
       - name: Checkout tested commit
@@ -67,6 +70,7 @@ jobs:
         run: node scripts/release/notes.mjs staging "$RUNNER_TEMP/release-notes.md"
 
       - name: Publish pre-release
+        id: publish
         if: steps.plan.outputs.release == 'true' && steps.existing.outputs.exists == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -81,4 +85,53 @@ jobs:
             args+=(--target "$RELEASE_SHA")
           fi
           gh release create "$RELEASE_TAG" "${args[@]}"
+          echo "published=true" >> "$GITHUB_OUTPUT"
           echo "### Published pre-release $RELEASE_TAG" >> "$GITHUB_STEP_SUMMARY"
+
+  build-android:
+    name: Build Android APK
+    needs: pre-release
+    if: needs.pre-release.outputs.published == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EXPO_NO_TELEMETRY: 1
+
+    steps:
+      - name: Checkout tested commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with:
+          version: 12.18.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Setup EAS CLI
+        uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Start EAS build
+        env:
+          RELEASE_TAG: ${{ needs.pre-release.outputs.tag }}
+        run: |
+          eas build \
+            --platform android \
+            --profile staging \
+            --non-interactive \
+            --no-wait \
+            --message "$RELEASE_TAG"
+          echo "### Started EAS staging build for $RELEASE_TAG" >> "$GITHUB_STEP_SUMMARY"
