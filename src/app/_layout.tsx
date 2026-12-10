@@ -5,6 +5,7 @@ import { StyleSheet, View } from "react-native";
 import { useSharedValue } from "react-native-reanimated";
 
 import { AppReveal } from "@/components/layout/app-reveal";
+import { ActionSheetHost } from "@/components/ui";
 import { RootStack } from "@/components/navigation/root-stack";
 import { AnimatedSplash } from "@/features/splash";
 import { StartupErrorScreen } from "@/features/startup/startup-error-screen";
@@ -51,6 +52,7 @@ function AppShell() {
           <StartupErrorScreen />
         )}
       </AppReveal>
+      {status === "ready" && <ActionSheetHost />}
       {splashVisible && (
         <AnimatedSplash isReady={status !== "loading"} reveal={reveal} onFinish={handleSplashFinish} />
       )}
