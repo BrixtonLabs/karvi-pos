@@ -1,0 +1,122 @@
+# Architecture
+
+Karvi is a single Expo app that runs entirely on the device. There is no server today: SQLite on the phone is the source of truth for every record.
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│ Routes            src/app/            Expo Router (file based) │
+├─────────────────────────────────────────────────────────────┤
+│ Screens & UI      src/features/*/screens, src/components/      │
+├─────────────────────────────────────────────────────────────┤
+│ State             src/stores/ (Zustand), src/features/*/hooks  │
+├─────────────────────────────────────────────────────────────┤
+│ Services          src/features/*/services, business.service   │
+│                   validation and business rules               │
+├─────────────────────────────────────────────────────────────┤
+│ Repositories      src/database/repositories/   SQL only        │
+├─────────────────────────────────────────────────────────────┤
+│ Database          src/database/   adapter, migrations, seeds   │
+│                   expo-sqlite  →  karvi.db on the device       │
+└─────────────────────────────────────────────────────────────┘
+```
+
+Each layer only calls the layer below it. Screens never contain SQL, and repositories never contain UI or business rules.
+
+## Folder Layout
+
+| Path | Contents |
+| --- | --- |
+| `src/app/` | Routes only. Each file is a screen route and `_layout.tsx` files define navigators. Route files are thin and render a screen from `src/features/`. |
+| `src/features/<feature>/` | Everything for one feature: `screens/`, `components/`, `hooks/`, `schemas/`, `services/` and `__tests__/`. |
+| `src/components/` | Shared UI: `ui/` (buttons, text, cards, action sheet), `form/` (form fields, edit sheet), `navigation/`, `brand/`, `illustrations/`. |
+| `src/stores/` | Zustand stores for state shared across screens. |
+| `src/domain/` | Plain TypeScript types for businesses, owners, categories, units and products. |
+| `src/database/` | SQLite access: adapter, migrations, seeds, repositories and row types. |
+| `src/lib/` | Pure helpers: money, formatting, colours, validation, theme storage. |
+| `src/constants/` | Colours, spacing, typography and brand constants. |
+| `src/hooks/` | Shared hooks such as the active business and theme colours. |
+
+## Navigation
+
+Navigation uses [Expo Router](https://docs.expo.dev/router/introduction/) with typed routes.
+
+- `src/app/_layout.tsx` loads fonts, initialises the database through the app store and shows the animated splash screen. It also hosts the shared action sheet above all screens.
+- `src/components/navigation/root-stack.tsx` uses `Stack.Protected` to choose between two groups of screens:
+  - Without a business: the `onboarding` flow.
+  - With a business: the `(tabs)` group plus `settings`, `categories`, `business` and `product` stacks.
+- `(tabs)` holds Home, Sales, Products, Customers and More. Inactive tabs are frozen so they do not re-render in the background.
+- Forms for creating and editing records open as modal screens.
+
+## Layers
+
+### Screens and UI
+
+Screens render data and collect input. They read state from hooks and stores, and call store actions for changes. They never import repositories or SQL.
+
+### State
+
+- **Zustand stores** in `src/stores/` hold state shared across screens: the active business and owner (`app-store`), categories, units, products and the action sheet. Store actions call services and then refresh or bump a revision so screens reload.
+- **Feature hooks** such as `useProducts` handle screen-level reads like paginated, filtered product lists by calling services with the database handle.
+- **Forms** use React Hook Form with Zod schemas through `@hookform/resolvers`.
+
+### Services
+
+Services in `src/features/*/services` and `src/features/business/business.service.ts` hold business rules. They:
+
+- validate input against the feature's Zod schema,
+- enforce rules the schema cannot, such as unique SKUs and barcodes within a business or that a category belongs to the same business,
+- run multi-step writes inside a database transaction, such as creating a business, its owner and its default categories during onboarding,
+- throw typed errors such as `ProductValidationError` that screens turn into field errors.
+
+Every service function takes the `Database` and the `businessId` explicitly, which keeps them easy to test.
+
+### Repositories
+
+Repositories in `src/database/repositories/` contain the SQL. They map rows (snake_case, integer booleans) to domain objects (camelCase, booleans) and back. Every function that touches business-owned data takes a `businessId` and filters by it.
+
+### Database
+
+- `db.ts` opens `karvi.db` with expo-sqlite, turns on WAL mode and initialises it once per app launch.
+- `initialize.ts` enables foreign keys, runs pending migrations and then pending seeds.
+- `adapters/expo-sqlite-adapter.ts` wraps expo-sqlite behind a small `Database` interface (`exec`, `run`, `getFirst`, `getAll`, `transaction`). Operations are queued so that transactions never interleave.
+- Tests use the same interface backed by Node's built-in `node:sqlite`, so repositories, services and migrations are tested against a real SQLite engine.
+
+See [DATABASE.md](DATABASE.md) for the schema.
+
+## Business Data Isolation
+
+A device can hold more than one business, and an owner can own several businesses. The schema and code are built for that from the start:
+
+- Every business-owned table has a `business_id` column with a foreign key to `businesses`.
+- Every repository query on that data filters by `business_id`.
+- Services check that referenced records, such as a product's category, belong to the same business.
+- Uniqueness, such as product SKUs and barcodes, is enforced per business.
+- The active business ID is stored in `app_metadata` and loaded into the app store at startup.
+
+There is no screen for switching businesses yet, but the store already supports it (`switchBusiness`).
+
+## Validation
+
+Validation happens in two places:
+
+1. **Zod schemas** in `src/features/*/schemas` validate and normalise form input. The same schemas drive React Hook Form in the UI and are re-checked in services, so invalid data cannot be saved through any path.
+2. **SQLite constraints** (`NOT NULL`, `CHECK`, foreign keys, unique indexes) are the last line of defence.
+
+Money is handled as integer minor units (for example paisa for NPR) using `src/lib/money.ts`, so prices never suffer floating-point rounding.
+
+## Offline-First Design
+
+- All reads and writes go to the local database. No feature needs a network connection.
+- IDs for business-owned records are UUIDs generated on the device (`expo-crypto`), so records can later be synced without ID collisions.
+- Every row has `created_at` and `updated_at` timestamps in ISO 8601 format.
+- Records are archived (`is_active = 0`) rather than deleted wherever history matters. The app only offers to delete a product once it is archived, and the service refuses to delete a product that other records still reference.
+
+## Future Backend Integration (Planned)
+
+A backend and cloud sync are planned but not implemented, and no network code exists in the app today. The current design keeps that door open:
+
+- **Repositories are the boundary.** Sync can be added beneath or beside them without changing screens or services.
+- **UUIDs and timestamps** on every business-owned row allow records created offline on several devices to be merged later.
+- **Owners are separate from businesses**, ready for accounts that span several businesses or outlets.
+
+Details such as conflict resolution, deleted-record tracking and authentication will be designed when that work starts. See the [roadmap](ROADMAP.md).

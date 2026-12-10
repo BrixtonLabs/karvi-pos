@@ -1,0 +1,31 @@
+# Changelog
+
+All notable changes to Karvi are documented here.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). See [docs/RELEASES.md](docs/RELEASES.md) for how this file is maintained.
+
+## [Unreleased]
+
+### Added
+
+- Offline-first local storage in SQLite with versioned migrations and seed data.
+- First-launch onboarding: business type, business details, owner details and preferences (tax, stock tracking, low stock alerts).
+- Default categories created from templates for the selected business type.
+- Category management: create, edit, archive and restore categories with an icon and colour.
+- Fifteen default units of measure, such as piece, kilogram, litre and box.
+- Owner records linked to businesses, prepared for one owner with several businesses.
+- Business profile and personal info editing from the More tab.
+- Product management: list, search by name, SKU or barcode, filter by status and category, add, edit, view details, archive, restore and delete archived products.
+- Prices stored as whole minor units (for example paisa) to avoid rounding errors.
+- Product options in a bottom sheet.
+- Light, dark and system themes, remembered between launches.
+- Animated launch screen.
+- Automated quality gates (lint, type checking and tests) on pull requests.
+
+### Changed
+
+### Fixed
+
+### Removed
+
+### Security

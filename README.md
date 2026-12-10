@@ -2,47 +2,139 @@
 
 **Business, Simplified.**
 
-Karvi is an open-source POS & Business Management app for small businesses. Record sales, manage products and customers, and keep track of your business from your phone.
+[![CI](https://github.com/BrixtonLabs/karvi-pos/actions/workflows/ci.yml/badge.svg)](https://github.com/BrixtonLabs/karvi-pos/actions/workflows/ci.yml)
 
-## Tech stack
+Karvi is an offline-first point of sale (POS) and business management app for small businesses. It helps shop owners set up their business, organise their products and, as development continues, record sales, track stock and manage customer credit, all from their phone.
 
-- React Native + Expo (SDK 58)
-- Expo Router
-- TypeScript
-- React Native Reanimated
-- React Native SVG
+It is designed for small shops such as grocery and general stores, pharmacies, clothing, electronics and hardware shops, cafes and salons, starting with businesses in Nepal (NPR is the default currency).
 
-## Getting started
+**Offline first.** Everything is stored in a SQLite database on the device. Karvi works without an internet connection, and your data stays on your phone.
+
+**Status: early development.** Karvi has no releases yet and is not ready for day-to-day business use. Data formats may still change between versions, although every change ships with a migration that keeps existing data.
+
+## Features
+
+### Available
+
+- **Onboarding**: choose a business type, enter business and owner details, and set preferences for tax, stock tracking and low stock alerts.
+- **Business profile**: edit business details and the owner's personal information.
+- **Categories**: ready-made categories for the chosen business type, plus custom categories with icons and colours. Archive and restore.
+- **Units of measure**: fifteen built-in units, from pieces and dozens to kilograms, litres and cartons.
+- **Products**: add, edit, view, archive, restore and delete products, with cost and selling prices, SKU, barcode, category and unit. Search by name, SKU or barcode, and filter by status and category.
+- **Themes**: light, dark or follow the system.
+
+### In Development
+
+- Product photos (stored by the database; the photo picker is not built yet).
+- Home dashboard, Sales and Customers tabs: their layouts exist, but they do not show real data yet.
+
+### Planned
+
+- Inventory: stock levels, adjustments and low stock alerts.
+- Point of sale: cart, tax, payments, receipts and returns.
+- Customers and credit (Udharo).
+- Expenses, suppliers and reports.
+- Backup, accounts and cloud sync.
+
+See the [roadmap](docs/ROADMAP.md) for details.
+
+## Screenshots
+
+There are no screenshots in the repository yet. They will be added as the main flows stabilise.
+
+## Technology Stack
+
+| Area | Technology |
+| --- | --- |
+| Framework | [Expo](https://expo.dev) SDK 58, React Native 0.88, React 19 with the React Compiler |
+| Language | TypeScript |
+| Navigation | Expo Router with typed routes |
+| Database | SQLite via expo-sqlite |
+| State | Zustand |
+| Forms and validation | React Hook Form and Zod |
+| UI | React Native Reanimated, React Native SVG, Lucide icons, Inter font |
+| Testing | Jest with jest-expo, and Node's built-in SQLite for database tests |
+| Tooling | pnpm, ESLint, GitHub Actions, EAS Build |
+
+## Getting Started
+
+### Prerequisites
+
+- Node.js 26
+- pnpm 12.18.0 (`npm install --global pnpm@12.18.0`)
+- An Android emulator, an iOS simulator, or a phone with Expo Go or a development build
+
+### Installation
 
 ```bash
+git clone https://github.com/BrixtonLabs/karvi-pos.git
+cd karvi-pos
 pnpm install
-pnpm start
 ```
 
-Scan the QR code with Expo Go on your phone, or press `a` to open the Android emulator.
+No environment variables are needed for local development.
 
-## Project structure
+### Development
+
+```bash
+pnpm start      # start the Expo dev server
+pnpm android    # open on Android
+pnpm ios        # open on iOS
+pnpm web        # open in a browser
+```
+
+### Testing and Checks
+
+```bash
+pnpm lint           # ESLint
+pnpm typecheck      # TypeScript
+pnpm test           # Jest tests
+pnpm test:scripts   # release script tests
+```
+
+### Builds
+
+Android builds run on [EAS Build](https://docs.expo.dev/build/introduction/) and need access to the Expo project:
+
+```bash
+pnpm build:staging  # internal APK with the staging profile
+pnpm build:prod     # APK with the production profile
+```
+
+See the [development guide](docs/DEVELOPMENT.md) for more detail and troubleshooting.
+
+## Architecture
+
+Karvi runs entirely on the device, in layers that each call only the one below:
 
 ```
-assets/
-  brand/            Source SVGs for the logo and app icon
-  images/icons/     App icon, Android adaptive icon layers, favicon
-  images/splash/    Native splash screen logo
-src/
-  app/              Routes (Expo Router)
-  components/
-    brand/          Karvi logo mark and wordmark
-    feedback/       Loaders and status indicators
-    illustrations/  Storefront, skyline, hills and other artwork
-    layout/         App-level layout wrappers
-    navigation/     Navigators
-  constants/        Colors, typography and brand details
-  features/
-    home/           Home screen
-    splash/         Animated launch screen
-  hooks/            Shared hooks
+Routes (Expo Router) → Screens → Stores and hooks (Zustand) → Services (rules, Zod) → Repositories (SQL) → SQLite
 ```
+
+- Every business-owned record has a `business_id`, and every query filters by it, so several businesses can share a device safely.
+- Records use UUIDs generated on the device, ready for future sync.
+- Schema changes are versioned migrations that preserve existing data.
+
+Read more in [Architecture](docs/ARCHITECTURE.md) and [Database](docs/DATABASE.md).
+
+## Roadmap
+
+The [roadmap](docs/ROADMAP.md) shows what is complete, in progress and planned, from the foundation through POS, inventory, customers, reports and cloud sync.
+
+## Contributing
+
+Contributions are welcome, from bug reports and documentation fixes to new features. Start with the [contribution guidelines](.github/CONTRIBUTING.md), which cover setup, the branching model, commit conventions and how to write safe database migrations.
+
+Pull requests go into `main`. Releases are automated: when maintainers promote `main` to `staging`, a pre-release is published, and when they promote `staging` to `prod`, a stable release is published. See [Releases](docs/RELEASES.md) and the [changelog](CHANGELOG.md).
+
+## Community and Support
+
+- [Code of Conduct](.github/CODE_OF_CONDUCT.md)
+- [Security Policy](.github/SECURITY.md): report vulnerabilities privately, never in public issues
+- [Support](.github/SUPPORT.md)
+- [Issue tracker](https://github.com/BrixtonLabs/karvi-pos/issues)
+- [Contribution guidelines](.github/CONTRIBUTING.md)
 
 ## License
 
-MIT
+Karvi does not have a license yet. Until the repository owner adds one, the source code is publicly visible but is **not** open source: all rights are reserved and it may not be used, copied or modified without permission.

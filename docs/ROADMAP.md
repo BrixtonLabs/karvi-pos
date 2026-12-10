@@ -1,0 +1,73 @@
+# Roadmap
+
+This roadmap shows what exists in Karvi today and what is planned. It has no delivery dates; priorities can change as the project learns from the people using it.
+
+**Status key:** ✅ Completed · 🚧 In progress · 📋 Planned
+
+## 1. Foundation ✅
+
+- ✅ Local SQLite database with versioned migrations and seeds.
+- ✅ First-launch onboarding: business type, business details, owner and preferences.
+- ✅ Owners linked to businesses, ready for one owner with several businesses.
+- ✅ Business profile and personal info editing.
+- ✅ Categories from templates per business type, plus custom categories with archive and restore.
+- ✅ Fifteen default units of measure.
+- ✅ Light, dark and system themes.
+- ✅ Automated quality gates on pull requests.
+- 📋 Switching between several businesses in the app. The data layer supports it; there is no screen yet.
+- 📋 Managing custom units.
+
+## 2. Product Management 🚧
+
+- ✅ Product list with search by name, SKU or barcode and filters for status and category.
+- ✅ Add, edit, view, archive, restore and delete products.
+- ✅ Unique SKU and barcode per business.
+- ✅ Prices stored in minor units.
+- 🚧 Product photos. The database stores a photo URI, but picking a photo is not built yet, so the field is hidden.
+- 📋 Barcode scanning with the camera.
+
+## 3. Inventory Management 📋
+
+- 📋 Stock quantities per product.
+- 📋 Stock adjustments with a reason and history.
+- 📋 Low stock alerts, using the existing business preference.
+
+## 4. POS and Sales 📋
+
+The Sales tab currently shows a preview layout without real data.
+
+- 📋 Create a sale with a cart, quantities and discounts.
+- 📋 Tax using the business's default tax rate.
+- 📋 Payment methods and receipts.
+- 📋 Sales history and returns.
+
+## 5. Customers and Credit 📋
+
+The Customers tab currently shows a preview layout without real data.
+
+- 📋 Customer records.
+- 📋 Credit (Udharo) tracking and repayments.
+
+## 6. Expenses, Suppliers and Reports 📋
+
+These appear as entries in the More tab but are not built yet.
+
+- 📋 Expenses such as rent, salaries and bills.
+- 📋 Suppliers, purchases and payables.
+- 📋 Sales, profit and stock reports. The Home dashboard figures are placeholders until sales exist.
+
+## 7. Backup, Backend and Cloud Sync 📋
+
+- 📋 Local backup and restore.
+- 📋 Accounts and authentication.
+- 📋 Cloud sync across devices, built on the existing UUIDs and timestamps.
+
+## 8. Stable 1.0 Release 📋
+
+- 📋 Core flows (products, inventory and sales) complete and tested on real devices.
+- 📋 A documented upgrade path for every database migration.
+- 📋 First stable release published from `prod`.
+
+## Tracking Work
+
+Roadmap items are tracked as GitHub issues. Maintainers can group them in a [GitHub Project](https://docs.github.com/en/issues/planning-and-tracking-with-projects) board. To suggest a change to the roadmap, open a [feature request](https://github.com/BrixtonLabs/karvi-pos/issues/new?template=feature_request.yml).
