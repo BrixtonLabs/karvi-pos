@@ -30,7 +30,6 @@ import { currencyConfig } from "@/lib/money";
 import { useAppStore } from "@/stores/app-store";
 
 import { ProductCategorySelector } from "../components/product-category-selector";
-import { ProductImageField } from "../components/product-image-field";
 import { ProductUnitSelector } from "../components/product-unit-selector";
 import { useProduct } from "../hooks/use-product";
 import { useProductActions } from "../hooks/use-products";
@@ -273,12 +272,6 @@ function ProductForm({ business, product, initialCategoryId = null }: ProductFor
             maxLength={PRODUCT_BARCODE_MAX}
           />
         </EditSection>
-
-        <Controller
-          control={control}
-          name="imageUri"
-          render={({ field: { value, onChange } }) => <ProductImageField uri={value} onRemove={() => onChange(null)} />}
-        />
       </EditSheet>
     </FormProvider>
   );
