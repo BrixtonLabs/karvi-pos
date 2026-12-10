@@ -1,6 +1,5 @@
 import type { Href } from "expo-router";
 import Package from "lucide-react-native/icons/package";
-import PackagePlus from "lucide-react-native/icons/package-plus";
 import ReceiptText from "lucide-react-native/icons/receipt-text";
 import ShoppingCart from "lucide-react-native/icons/shopping-cart";
 import TrendingUp from "lucide-react-native/icons/trending-up";
@@ -20,7 +19,6 @@ export const HOME_STATS: readonly StatItem[] = [
 
 export const HOME_QUICK_ACTIONS: readonly (QuickActionData & { href: Href })[] = [
   { label: "New sale", icon: ShoppingCart, href: "/sales" },
-  { label: "Add product", icon: PackagePlus, href: "/products" },
   { label: "Add customer", icon: UserPlus, href: "/customers" },
   { label: "Stock", icon: Package, href: "/products" },
 ];
