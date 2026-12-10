@@ -34,7 +34,7 @@ describe("migration 003: owners", () => {
   afterEach(() => db.close());
 
   it("upgrades to schema version 3", async () => {
-    expect(await getMetadata(db, METADATA_KEYS.databaseVersion)).toBe("3");
+    expect(Number(await getMetadata(db, METADATA_KEYS.databaseVersion))).toBeGreaterThanOrEqual(3);
   });
 
   it("moves the owner name into an owner linked to each business", async () => {

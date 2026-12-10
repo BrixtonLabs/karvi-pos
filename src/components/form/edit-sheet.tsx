@@ -17,9 +17,10 @@ type EditSheetProps = PropsWithChildren<{
   saving: boolean;
   canSave: boolean;
   error?: string;
+  saveLabel?: string;
 }>;
 
-export function EditSheet({ title, onClose, onSave, saving, canSave, error, children }: EditSheetProps) {
+export function EditSheet({ title, onClose, onSave, saving, canSave, error, saveLabel = "Save changes", children }: EditSheetProps) {
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();
 
@@ -60,7 +61,7 @@ export function EditSheet({ title, onClose, onSave, saving, canSave, error, chil
           </View>
         )}
         <Button
-          label={saving ? "Saving…" : "Save changes"}
+          label={saving ? "Saving…" : saveLabel}
           icon={Check}
           size="lg"
           loading={saving}

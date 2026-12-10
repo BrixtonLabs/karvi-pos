@@ -10,9 +10,10 @@ type ChipGroupProps<T extends string> = {
   options: readonly T[];
   selected: T;
   onSelect: (option: T) => void;
+  labelFor?: (option: T) => string;
 };
 
-export function ChipGroup<T extends string>({ options, selected, onSelect }: ChipGroupProps<T>) {
+export function ChipGroup<T extends string>({ options, selected, onSelect, labelFor }: ChipGroupProps<T>) {
   const colors = useThemeColors();
 
   return (
@@ -33,7 +34,7 @@ export function ChipGroup<T extends string>({ options, selected, onSelect }: Chi
             ]}
           >
             <AppText variant="label" tone={active ? "inverse" : "secondary"}>
-              {option}
+              {labelFor ? labelFor(option) : option}
             </AppText>
           </PressableScale>
         );

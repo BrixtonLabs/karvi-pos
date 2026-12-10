@@ -7,14 +7,13 @@ import User from "lucide-react-native/icons/user";
 import { FormProvider, useForm } from "react-hook-form";
 import { StyleSheet, View } from "react-native";
 
-import { FormTextField as BaseTextField } from "@/components/form";
+import { EditSection, EditSheet, FormTextField as BaseTextField } from "@/components/form";
 import { AppText } from "@/components/ui";
 import { Radius, Spacing } from "@/constants/spacing";
 import type { Owner } from "@/domain/owner";
 import { useThemeColors } from "@/hooks/use-theme-colors";
 import { useAppStore } from "@/stores/app-store";
 
-import { EditSection, EditSheet } from "../components/edit-sheet";
 import { PERSON_NAME_MAX } from "../schemas/business-fields";
 import {
   ownerProfileSchema,
