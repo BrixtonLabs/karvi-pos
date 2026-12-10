@@ -1,11 +1,6 @@
 name: Karvi Android Build
 
 on:
-  push:
-    branches:
-      - staging
-      - prod
-
   workflow_dispatch:
 
 jobs:

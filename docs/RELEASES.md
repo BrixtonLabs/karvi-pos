@@ -60,6 +60,7 @@ Promotion pull requests (`main` → `staging` and `staging` → `prod`) are alwa
    - If `vX.Y.Z` is already a stable release, nothing is published and a warning asks for a version bump.
    - If the commit already has a release candidate tag (a re-run), that tag is reused.
 3. Release notes are generated (see below) and a GitHub release is created, marked **pre-release** and never marked latest. The tag points at the tested commit.
+4. If a new pre-release was published, **Build Android APK** starts an EAS build of that commit with the `staging` profile (internal distribution, `staging` update channel). The build message is the release candidate tag, so testers can find the APK for `v0.2.0-rc.3` on the EAS build page. The job only starts the build and does not wait for it. It needs an `EXPO_TOKEN` repository secret.
 
 ### Production Releases
 
@@ -74,6 +75,9 @@ Promotion pull requests (`main` → `staging` and `staging` → `prod`) are alwa
    - If nothing changed since the previous stable release, nothing is published.
    - If the commit already has the tag (a re-run), that tag is reused.
 3. A GitHub release is created, **not** marked pre-release, and marked as the latest release.
+4. If a new stable release was published, **Build Android APK** starts an EAS build of that commit with the `production` profile (`production` update channel), with the release tag as the build message. Like the staging build, it does not wait for the build and needs the `EXPO_TOKEN` secret.
+
+The **Karvi Android Build** workflow (`android-build.yml`) no longer runs on pushes. Use it from the Actions tab to start a build by hand, for example to rebuild a release whose EAS build failed.
 
 Neither workflow pushes commits, so they never bypass branch protection, and the tagged commit is always the one that passed Quality Gates. They use only the built-in `GITHUB_TOKEN`, with `contents: write` limited to the release job.
 
