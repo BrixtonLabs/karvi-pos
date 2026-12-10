@@ -1,0 +1,40 @@
+name: Feature request
+description: Suggest a new feature or an improvement for Karvi.
+title: "[Feature]: "
+labels:
+  - feature
+  - "status: needs triage"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the suggestion. Please check the [roadmap](https://github.com/BrixtonLabs/karvi-pos/blob/HEAD/docs/ROADMAP.md) and [existing issues](https://github.com/BrixtonLabs/karvi-pos/issues) first.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or user need
+      description: What problem does this solve, and for whom? Describe the situation in a shop or business where it comes up.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: How you would like it to work.
+    validations:
+      required: true
+  - type: textarea
+    id: benefits
+    attributes:
+      label: Expected benefits
+      description: What gets easier, faster or more reliable with this feature.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternative solutions
+      description: Other approaches or workarounds you have considered.
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Sketches, screenshots or examples from other apps.
