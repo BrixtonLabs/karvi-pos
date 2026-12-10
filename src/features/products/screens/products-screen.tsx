@@ -2,6 +2,7 @@ import { useRouter } from "expo-router";
 import Archive from "lucide-react-native/icons/archive";
 import CircleAlert from "lucide-react-native/icons/circle-exclamation-point";
 import Package from "lucide-react-native/icons/package";
+import PackagePlus from "lucide-react-native/icons/package-plus";
 import Search from "lucide-react-native/icons/search";
 import Tags from "lucide-react-native/icons/tags";
 import { useCallback, useState } from "react";
@@ -9,7 +10,7 @@ import { Alert, FlatList, RefreshControl, StyleSheet, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LoadingSpinner } from "@/components/feedback/loading-spinner";
-import { ChipGroup, EmptyState, ScreenHeader, SearchField } from "@/components/ui";
+import { ChipGroup, EmptyState, IconButton, ScreenHeader, SearchField } from "@/components/ui";
 import { Spacing } from "@/constants/spacing";
 import type { ProductStatus, ProductWithRelations } from "@/domain/product";
 import { useCategories } from "@/features/categories/hooks/use-categories";
@@ -50,6 +51,10 @@ export function ProductsScreen() {
     search,
   });
 
+  const addProduct = useCallback(
+    () => router.push(categoryId ? { pathname: "/product/new", params: { categoryId } } : "/product/new"),
+    [router, categoryId],
+  );
   const openProduct = useCallback(
     (product: ProductWithRelations) => router.push({ pathname: "/product/[id]", params: { id: product.id } }),
     [router],
@@ -132,12 +137,22 @@ export function ProductsScreen() {
         icon={Tags}
         title={status === "active" ? "No products in this category" : "Nothing archived here"}
         message={`${categoryNames.get(categoryId)} has no ${status} products yet.`}
+        actionLabel={status === "active" ? "Add product" : undefined}
+        onActionPress={addProduct}
       />
     );
   } else if (status === "archived") {
     empty = <EmptyState icon={Archive} title="Nothing archived" message="Products you archive will appear here so you can restore them." />;
   } else {
-    empty = <EmptyState icon={Package} title="No products yet" message="Your products will appear here." />;
+    empty = (
+      <EmptyState
+        icon={Package}
+        title="No products yet"
+        message="Add your first product to start managing your inventory."
+        actionLabel="Add product"
+        onActionPress={addProduct}
+      />
+    );
   }
 
   const header = (
@@ -145,6 +160,7 @@ export function ProductsScreen() {
       <ScreenHeader
         title="Products"
         subtitle={counts ? `${activeCount} active product${activeCount === 1 ? "" : "s"}` : "Loading…"}
+        action={<IconButton icon={PackagePlus} label="Add product" filled onPress={addProduct} />}
       />
       <SearchField placeholder="Search by name, SKU or barcode" value={query} onChangeText={setQuery} />
       <ChipGroup
