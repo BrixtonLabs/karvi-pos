@@ -14,7 +14,7 @@ import Store from "lucide-react-native/icons/store";
 import { FormProvider, useForm, useWatch } from "react-hook-form";
 import { StyleSheet, View } from "react-native";
 
-import { FormSwitchRow as BaseSwitchRow, FormTextField as BaseTextField, ReadOnlyField } from "@/components/form";
+import { EditSection, EditSheet, FormSwitchRow as BaseSwitchRow, FormTextField as BaseTextField, ReadOnlyField } from "@/components/form";
 import { Card } from "@/components/ui";
 import { Spacing } from "@/constants/spacing";
 import type { Business } from "@/domain/business";
@@ -22,7 +22,6 @@ import { useThemeColors } from "@/hooks/use-theme-colors";
 import { useAppStore } from "@/stores/app-store";
 
 import { BusinessTypeField } from "../components/business-type-field";
-import { EditSection, EditSheet } from "../components/edit-sheet";
 import { BUSINESS_NAME_MAX } from "../schemas/business-fields";
 import {
   businessProfileSchema,
