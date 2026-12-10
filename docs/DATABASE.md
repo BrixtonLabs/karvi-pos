@@ -1,0 +1,198 @@
+# Database
+
+Karvi stores everything in a single SQLite database, `karvi.db`, on the device. It is opened with [expo-sqlite](https://docs.expo.dev/versions/v58.0.0/sdk/sqlite/) in `src/database/db.ts`.
+
+On every launch the app:
+
+1. opens the database and enables WAL journal mode,
+2. enables foreign keys (`PRAGMA foreign_keys = ON`),
+3. runs any migrations newer than the stored `database_version`,
+4. runs any seeds newer than the stored `seed_version`.
+
+## Tables
+
+The schema below is the result of migrations 1 to 4.
+
+```
+owners ──< businesses ──< categories >── category_templates
+                │              │
+                └────< products >── units
+                         (category optional)
+```
+
+### `app_metadata`
+
+Key-value settings for the app itself.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `key` | TEXT | Primary key. |
+| `value` | TEXT | |
+
+Keys in use: `database_version`, `seed_version`, `onboarding_completed`, `active_business_id`.
+
+### `owners`
+
+The person who owns one or more businesses.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | TEXT | UUID, primary key. |
+| `name`, `phone`, `email` | TEXT | Optional. |
+| `created_at`, `updated_at` | TEXT | ISO 8601. |
+
+### `businesses`
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | TEXT | UUID, primary key. |
+| `owner_id` | TEXT | References `owners(id)`, `ON DELETE SET NULL`. |
+| `name` | TEXT | Required. |
+| `business_type` | TEXT | One of the values in `src/domain/business-type.ts`, such as `grocery_general_store`. |
+| `phone`, `email`, `address` | TEXT | Optional. |
+| `country` | TEXT | Default `NP`. |
+| `currency` | TEXT | Default `NPR`. |
+| `timezone` | TEXT | Default `Asia/Kathmandu`. |
+| `tax_enabled` | INTEGER | 0 or 1. |
+| `default_tax_rate` | REAL | `NULL` or 0 to 100. |
+| `stock_tracking_enabled`, `low_stock_alert_enabled` | INTEGER | 0 or 1, default 1. |
+| `onboarding_completed` | INTEGER | 0 or 1. |
+| `created_at`, `updated_at` | TEXT | ISO 8601. |
+
+### `category_templates`
+
+Reference data: suggested categories for each business type, seeded by the app.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | TEXT | Stable key such as `tpl_grocery_general_store_beverages`, primary key. |
+| `business_type` | TEXT | |
+| `name`, `description`, `icon`, `color` | TEXT | |
+| `sort_order` | INTEGER | |
+| `created_at` | TEXT | |
+
+### `categories`
+
+Business-owned. Created from templates during onboarding, or by the user.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | TEXT | UUID, primary key. |
+| `business_id` | TEXT | References `businesses(id)`, `ON DELETE CASCADE`. |
+| `template_id` | TEXT | References `category_templates(id)`, `ON DELETE SET NULL`. `NULL` for custom categories. |
+| `name` | TEXT | Required. |
+| `description`, `icon`, `color` | TEXT | |
+| `is_default` | INTEGER | 1 when created from a template. |
+| `is_active` | INTEGER | 0 when archived. |
+| `created_at`, `updated_at` | TEXT | |
+
+### `units`
+
+Reference data shared by all businesses, such as piece, kilogram and litre. The fifteen default units are seeded with stable IDs such as `unit_piece`.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | TEXT | Primary key. Seeded units use stable keys. Units created in code use UUIDs. |
+| `name`, `symbol` | TEXT | |
+| `unit_type` | TEXT | `count`, `weight`, `volume`, `length` or `packaging`. |
+| `is_default`, `is_active` | INTEGER | 0 or 1. |
+| `created_at`, `updated_at` | TEXT | |
+
+### `products`
+
+Business-owned.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | TEXT | UUID, primary key. |
+| `business_id` | TEXT | References `businesses(id)`, `ON DELETE RESTRICT`. |
+| `category_id` | TEXT | Optional. References `categories(id)`, `ON DELETE SET NULL`. |
+| `unit_id` | TEXT | References `units(id)`, `ON DELETE RESTRICT`. |
+| `name` | TEXT | Required. |
+| `sku`, `barcode` | TEXT | Optional, never blank. Unique per business, case-insensitive. |
+| `description` | TEXT | |
+| `cost_price`, `selling_price` | INTEGER | Minor units (for example paisa). Never negative. |
+| `image_uri` | TEXT | Local file URI. The form field is hidden for now. |
+| `track_stock` | INTEGER | 0 or 1. |
+| `is_active` | INTEGER | 0 when archived. |
+| `created_at`, `updated_at` | TEXT | |
+
+## Identifiers
+
+- Business-owned records (owners, businesses, categories, products) use UUID v4 strings from `expo-crypto`, generated on the device. They stay unique across devices, which matters once sync is added.
+- Seeded reference data (units and category templates) uses readable, stable keys, so seeds can be re-run safely with `INSERT OR IGNORE` and migrations can refer to them.
+
+## Business Ownership
+
+Every business-owned table has a `business_id` column. Repositories filter every read and write by it, and services check that related records, such as a product's category, belong to the same business. See [Business data isolation](ARCHITECTURE.md#business-data-isolation).
+
+## Indexes
+
+| Table | Index | Purpose |
+| --- | --- | --- |
+| `businesses` | `idx_businesses_owner (owner_id)` | Businesses of an owner. |
+| `category_templates` | `idx_category_templates_type (business_type, sort_order)` | Templates for a business type, in order. |
+| `categories` | `idx_categories_business_active (business_id, is_active)` | Active or archived categories of a business. |
+| `categories` | `idx_categories_template (template_id)` | Foreign key lookups. |
+| `categories` | `idx_categories_business_template` unique `(business_id, template_id)` where `template_id` is not null | Each template is copied at most once per business. |
+| `units` | `idx_units_type_active (unit_type, is_active)` | Units by type. |
+| `products` | `products_business_id_idx`, `products_category_id_idx`, `products_unit_id_idx` | Foreign key lookups. |
+| `products` | `products_business_active_idx (business_id, is_active)` | Active or archived products. |
+| `products` | `products_business_name_idx (business_id, name COLLATE NOCASE)` | Sorting and searching by name. |
+| `products` | `products_business_sku_idx`, `products_business_barcode_idx` unique, `COLLATE NOCASE` | Unique SKU and barcode per business. |
+
+## Data Integrity
+
+- Foreign keys are enforced on every connection.
+- `CHECK` constraints keep booleans to 0 or 1, prices non-negative, tax rates within 0 to 100 and SKUs and barcodes non-blank.
+- Services validate with Zod before writing, and translate constraint errors into readable messages.
+- Multi-step writes run inside a transaction.
+- Before deleting a product, the service counts rows in any table with a foreign key to `products` and refuses if any exist. This keeps working as new tables, such as sales lines, are added.
+
+## Migrations
+
+Migrations live in `src/database/migrations/`:
+
+| Version | File | What it does |
+| --- | --- | --- |
+| 1 | `001_initial_schema.ts` | `app_metadata`, `businesses`, `categories` and `units`. |
+| 2 | `002_category_templates.ts` | Adds `category_templates`, renames legacy business types and rebuilds `categories` with a `template_id` link, keeping existing rows. |
+| 3 | `003_owners.ts` | Adds `owners`, moves each business's owner details into a linked owner and drops `businesses.owner_name`. |
+| 4 | `004_products.ts` | Adds `products` and its indexes. |
+
+How they run (`migrations/index.ts`):
+
+- The current version is stored in `app_metadata.database_version`.
+- Each migration newer than that version runs in its own transaction, together with the version update. If it fails, nothing from it is kept and the app shows the startup error screen.
+- Migrations always run in order and are never skipped.
+
+### Writing a Migration
+
+1. Create `00N_short_name.ts` exporting a `Migration` with the next `version` number.
+2. Add it to the end of `MIGRATIONS` in `index.ts`.
+3. Add any new table to `dropAllTables` in `initialize.ts` (used only by the developer reset).
+4. Add a test in `src/database/__tests__/` that builds a database at the previous version with realistic data, runs the migration and checks the data survived. See `migration-003.test.ts`.
+5. Update this document.
+
+### Safe Migration Practices
+
+- Never edit or reorder a merged migration. Devices in the field have already run it.
+- To change a column or constraint, create a new table, copy the rows, drop the old table and rename, all in one migration. SQLite cannot alter most constraints in place.
+- Never drop a column or table that holds user data until that data has been copied somewhere else.
+- Keep migrations independent of app code that may change later. Use SQL and small local helpers.
+- Test on a database created by the previous release, not only on a fresh one.
+
+## Seeds
+
+Seeds in `src/database/seeds/` insert reference data. They are versioned like migrations, using `app_metadata.seed_version`:
+
+1. `default_units`: the fifteen default units.
+2. `category_templates`: suggested categories for each business type.
+
+Seeds use `INSERT OR IGNORE` so they never overwrite rows.
+
+## Backups
+
+Karvi has no backup, export or restore feature yet. Data lives only in `karvi.db` on the device, so uninstalling the app or clearing its storage deletes it. Backup and cloud sync are on the [roadmap](ROADMAP.md).
+
+In development builds, **Settings → Developer → Reset onboarding** wipes all local data and starts setup again. This option is not shown in production builds.
