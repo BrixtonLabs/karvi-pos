@@ -1,4 +1,4 @@
-export { ActionSheet, type ActionSheetAction } from "./action-sheet";
+export { ActionSheetHost, type ActionSheetAction } from "./action-sheet";
 export { AppText } from "./app-text";
 export { Button } from "./button";
 export { Card } from "./card";
