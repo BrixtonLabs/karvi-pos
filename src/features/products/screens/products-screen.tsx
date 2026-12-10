@@ -18,6 +18,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useThemeColors } from "@/hooks/use-theme-colors";
 import { useAppStore } from "@/stores/app-store";
 
+import { ProductActionsSheet } from "../components/product-actions-sheet";
 import { ProductCard } from "../components/product-card";
 import { useProductActions, useProductCounts, useProducts } from "../hooks/use-products";
 import { ProductValidationError } from "../services/product.service";
@@ -82,38 +83,24 @@ export function ProductsScreen() {
     [setArchived, editProduct],
   );
 
-  const showActions = useCallback(
-    (product: ProductWithRelations) => {
-      if (product.isActive) {
-        Alert.alert(product.name, undefined, [
-          { text: "Edit", onPress: () => editProduct(product) },
-          {
-            text: "Archive",
-            style: "destructive",
-            onPress: () =>
-              Alert.alert(`Archive "${product.name}"?`, "It will be hidden from your product list. You can restore it from Archived.", [
-                { text: "Cancel", style: "cancel" },
-                { text: "Archive", style: "destructive", onPress: () => void changeArchived(product, true) },
-              ]),
-          },
-          { text: "Cancel", style: "cancel" },
-        ]);
-      } else {
-        Alert.alert(product.name, "This product is archived.", [
-          { text: "Restore", onPress: () => void changeArchived(product, false) },
-          { text: "Edit", onPress: () => editProduct(product) },
-          { text: "Cancel", style: "cancel" },
-        ]);
-      }
-    },
-    [editProduct, changeArchived],
+  const confirmArchive = useCallback(
+    (product: ProductWithRelations) =>
+      Alert.alert(`Archive "${product.name}"?`, "It will be hidden from your product list. You can restore it from Archived.", [
+        { text: "Cancel", style: "cancel" },
+        { text: "Archive", style: "destructive", onPress: () => void changeArchived(product, true) },
+      ]),
+    [changeArchived],
   );
+  const restoreProduct = useCallback((product: ProductWithRelations) => void changeArchived(product, false), [changeArchived]);
+
+  const [menuProduct, setMenuProduct] = useState<ProductWithRelations | null>(null);
+  const closeMenu = useCallback(() => setMenuProduct(null), []);
 
   const renderItem = useCallback(
     ({ item }: { item: ProductWithRelations }) => (
-      <ProductCard product={item} currency={currency} onOpen={openProduct} onMore={showActions} />
+      <ProductCard product={item} currency={currency} onOpen={openProduct} onMore={setMenuProduct} />
     ),
-    [currency, openProduct, showActions],
+    [currency, openProduct],
   );
 
   const activeCount = counts?.active ?? 0;
@@ -209,6 +196,15 @@ export function ProductsScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} colors={[colors.primarySolid]} />
         }
         accessibilityLabel={filtered ? "Filtered products" : "Products"}
+      />
+      <ProductActionsSheet
+        product={menuProduct}
+        currency={currency}
+        onClose={closeMenu}
+        onView={openProduct}
+        onEdit={editProduct}
+        onArchive={confirmArchive}
+        onRestore={restoreProduct}
       />
     </View>
   );
