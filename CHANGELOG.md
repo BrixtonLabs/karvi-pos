@@ -21,6 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Light, dark and system themes, remembered between launches.
 - Animated launch screen.
 - Automated quality gates (lint, type checking and tests) on pull requests.
+- Apache License 2.0.
 
 ### Changed
 
