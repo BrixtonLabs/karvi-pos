@@ -3,7 +3,6 @@ import Archive from "lucide-react-native/icons/archive";
 import ArchiveRestore from "lucide-react-native/icons/archive-arrow-up";
 import ChevronLeft from "lucide-react-native/icons/chevron-left";
 import CircleAlert from "lucide-react-native/icons/circle-exclamation-point";
-import Info from "lucide-react-native/icons/info";
 import Pencil from "lucide-react-native/icons/pencil";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import { Fragment, useState } from "react";
@@ -22,8 +21,15 @@ import { useAppStore } from "@/stores/app-store";
 import { ProductThumbnail } from "../components/product-thumbnail";
 import { useProduct } from "../hooks/use-product";
 import { useProductActions } from "../hooks/use-products";
-import { ProductInUseError, ProductValidationError } from "../services/product.service";
-import { categoryLabel, formatDateTime, unitLabel } from "../utils/product-formatters";
+import {
+  ProductInUseError,
+  ProductValidationError,
+} from "../services/product.service";
+import {
+  categoryLabel,
+  formatDateTime,
+  unitLabel,
+} from "../utils/product-formatters";
 
 function messageOf(error: unknown) {
   return error instanceof Error ? error.message : String(error);
@@ -35,7 +41,8 @@ export function ProductDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { product, loading, notFound, error, reload } = useProduct(id);
 
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace("/products"));
+  const goBack = () =>
+    router.canGoBack() ? router.back() : router.replace("/products");
 
   if (product) return <ProductDetails product={product} onBack={goBack} />;
 
@@ -47,7 +54,11 @@ export function ProductDetailsScreen() {
         <EmptyState
           icon={CircleAlert}
           title={notFound ? "Product not found" : "Couldn't load product"}
-          message={notFound ? "It may belong to another business or no longer exist." : (error ?? "Please try again.")}
+          message={
+            notFound
+              ? "It may belong to another business or no longer exist."
+              : (error ?? "Please try again.")
+          }
           actionLabel={notFound ? "Go back" : "Try again"}
           onActionPress={notFound ? goBack : reload}
         />
@@ -56,15 +67,24 @@ export function ProductDetailsScreen() {
   );
 }
 
-function ProductDetails({ product, onBack }: { product: ProductWithRelations; onBack: () => void }) {
+function ProductDetails({
+  product,
+  onBack,
+}: {
+  product: ProductWithRelations;
+  onBack: () => void;
+}) {
   const router = useRouter();
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();
-  const currency = useAppStore((state) => state.activeBusiness?.currency ?? "NPR");
+  const currency = useAppStore(
+    (state) => state.activeBusiness?.currency ?? "NPR",
+  );
   const { setArchived, remove } = useProductActions();
   const [busy, setBusy] = useState<"archive" | "delete" | null>(null);
 
-  const edit = () => router.push({ pathname: "/product/[id]/edit", params: { id: product.id } });
+  const edit = () =>
+    router.push({ pathname: "/product/[id]/edit", params: { id: product.id } });
 
   const runArchive = async (archived: boolean) => {
     setBusy("archive");
@@ -72,12 +92,19 @@ function ProductDetails({ product, onBack }: { product: ProductWithRelations; on
       await setArchived(product.id, archived);
     } catch (error) {
       if (error instanceof ProductValidationError) {
-        Alert.alert("Can't restore this product", `${error.message} Change it on this product first, then restore.`, [
-          { text: "Cancel", style: "cancel" },
-          { text: "Edit product", onPress: edit },
-        ]);
+        Alert.alert(
+          "Can't restore this product",
+          `${error.message} Change it on this product first, then restore.`,
+          [
+            { text: "Cancel", style: "cancel" },
+            { text: "Edit product", onPress: edit },
+          ],
+        );
       } else {
-        Alert.alert(archived ? "Couldn't archive product" : "Couldn't restore product", messageOf(error));
+        Alert.alert(
+          archived ? "Couldn't archive product" : "Couldn't restore product",
+          messageOf(error),
+        );
       }
     } finally {
       setBusy(null);
@@ -86,10 +113,18 @@ function ProductDetails({ product, onBack }: { product: ProductWithRelations; on
 
   const toggleArchived = () => {
     if (!product.isActive) return void runArchive(false);
-    Alert.alert(`Archive "${product.name}"?`, "It will be hidden from your product list. You can restore it any time from Archived.", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Archive", style: "destructive", onPress: () => void runArchive(true) },
-    ]);
+    Alert.alert(
+      `Archive "${product.name}"?`,
+      "It will be hidden from your product list. You can restore it any time from Archived.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Archive",
+          style: "destructive",
+          onPress: () => void runArchive(true),
+        },
+      ],
+    );
   };
 
   const runDelete = async () => {
@@ -99,22 +134,40 @@ function ProductDetails({ product, onBack }: { product: ProductWithRelations; on
       onBack();
     } catch (error) {
       setBusy(null);
-      Alert.alert(error instanceof ProductInUseError ? "Can't delete this product" : "Couldn't delete product", messageOf(error));
+      Alert.alert(
+        error instanceof ProductInUseError
+          ? "Can't delete this product"
+          : "Couldn't delete product",
+        messageOf(error),
+      );
     }
   };
 
   const confirmDelete = () =>
-    Alert.alert(`Delete "${product.name}" permanently?`, "This can't be undone. Archiving keeps it out of your list without losing it.", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Delete", style: "destructive", onPress: () => void runDelete() },
-    ]);
+    Alert.alert(
+      `Delete "${product.name}" permanently?`,
+      "This can't be undone. Archiving keeps it out of your list without losing it.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: () => void runDelete(),
+        },
+      ],
+    );
 
   const rows: [string, string][] = [
     ["Category", categoryLabel(product)],
     ["Unit", unitLabel(product)],
     ["SKU", product.sku ?? "Not set"],
     ["Barcode", product.barcode ?? "Not set"],
-    ["Cost price", product.costPrice > 0 ? formatMoney(product.costPrice, currency) : "Not set"],
+    [
+      "Cost price",
+      product.costPrice > 0
+        ? formatMoney(product.costPrice, currency)
+        : "Not set",
+    ],
     ["Selling price", formatMoney(product.sellingPrice, currency)],
     ["Stock tracking", product.trackStock ? "On" : "Off"],
     ["Created", formatDateTime(product.createdAt)],
@@ -123,7 +176,15 @@ function ProductDetails({ product, onBack }: { product: ProductWithRelations; on
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <View style={[styles.topBar, { paddingTop: insets.top + Spacing.md, borderBottomColor: colors.border }]}>
+      <View
+        style={[
+          styles.topBar,
+          {
+            paddingTop: insets.top + Spacing.md,
+            borderBottomColor: colors.border,
+          },
+        ]}
+      >
         <IconButton icon={ChevronLeft} label="Go back" onPress={onBack} />
         <AppText variant="heading" accessibilityRole="header">
           Product
@@ -131,12 +192,25 @@ function ProductDetails({ product, onBack }: { product: ProductWithRelations; on
         <IconButton icon={Pencil} label="Edit product" onPress={edit} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.hero}>
-          <ProductThumbnail uri={product.imageUri} size={120} radius={Radius.lg} muted={!product.isActive} />
+          <ProductThumbnail
+            uri={product.imageUri}
+            size={120}
+            radius={Radius.lg}
+            muted={!product.isActive}
+          />
           <View style={styles.heroText}>
             {!product.isActive && (
-              <View style={[styles.badge, { backgroundColor: withAlpha(colors.warning, 0.15) }]}>
+              <View
+                style={[
+                  styles.badge,
+                  { backgroundColor: withAlpha(colors.warning, 0.15) },
+                ]}
+              >
                 <AppText variant="caption" style={{ color: colors.warning }}>
                   Archived
                 </AppText>
@@ -164,8 +238,16 @@ function ProductDetails({ product, onBack }: { product: ProductWithRelations; on
         <Card style={styles.list}>
           {rows.map(([label, value], index) => (
             <Fragment key={label}>
-              {index > 0 && <View style={[styles.divider, { backgroundColor: colors.border }]} />}
-              <View style={styles.row} accessible accessibilityLabel={`${label}: ${value}`}>
+              {index > 0 && (
+                <View
+                  style={[styles.divider, { backgroundColor: colors.border }]}
+                />
+              )}
+              <View
+                style={styles.row}
+                accessible
+                accessibilityLabel={`${label}: ${value}`}
+              >
                 <AppText variant="caption" tone="secondary">
                   {label}
                 </AppText>
@@ -176,21 +258,16 @@ function ProductDetails({ product, onBack }: { product: ProductWithRelations; on
             </Fragment>
           ))}
         </Card>
-
-        {product.trackStock && (
-          <View style={[styles.note, { backgroundColor: colors.accent }]}>
-            <Info size={18} color={colors.primary} />
-            <AppText variant="caption" tone="secondary" style={styles.noteText}>
-              Stock levels will show here once inventory management is added in a later update.
-            </AppText>
-          </View>
-        )}
       </ScrollView>
 
       <View
         style={[
           styles.footer,
-          { paddingBottom: Math.max(insets.bottom, Spacing.lg), borderTopColor: colors.border, backgroundColor: colors.background },
+          {
+            paddingBottom: Math.max(insets.bottom, Spacing.lg),
+            borderTopColor: colors.border,
+            backgroundColor: colors.background,
+          },
         ]}
       >
         <View style={styles.actions}>
@@ -205,7 +282,14 @@ function ProductDetails({ product, onBack }: { product: ProductWithRelations; on
             style={styles.flex}
           />
           {product.isActive ? (
-            <Button label="Edit" icon={Pencil} size="lg" disabled={busy !== null} onPress={edit} style={styles.flex} />
+            <Button
+              label="Edit"
+              icon={Pencil}
+              size="lg"
+              disabled={busy !== null}
+              onPress={edit}
+              style={styles.flex}
+            />
           ) : (
             <Button
               label="Delete"

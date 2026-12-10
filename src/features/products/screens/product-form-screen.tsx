@@ -13,7 +13,12 @@ import { Controller, FormProvider, useForm } from "react-hook-form";
 import { StyleSheet, View } from "react-native";
 
 import { LoadingSpinner } from "@/components/feedback/loading-spinner";
-import { EditSection, EditSheet, FormSwitchRow as BaseSwitchRow, FormTextField as BaseTextField } from "@/components/form";
+import {
+  FormSwitchRow as BaseSwitchRow,
+  FormTextField as BaseTextField,
+  EditSection,
+  EditSheet,
+} from "@/components/form";
 import { Card, EmptyState } from "@/components/ui";
 import { Spacing } from "@/constants/spacing";
 import type { Business } from "@/domain/business";
@@ -52,7 +57,9 @@ export function NewProductScreen() {
   const business = useAppStore((state) => state.activeBusiness);
   const { categoryId } = useLocalSearchParams<{ categoryId?: string }>();
   if (!business) return null;
-  return <ProductForm business={business} initialCategoryId={categoryId ?? null} />;
+  return (
+    <ProductForm business={business} initialCategoryId={categoryId ?? null} />
+  );
 }
 
 export function EditProductScreen() {
@@ -62,7 +69,10 @@ export function EditProductScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { product, loading, notFound, error, reload } = useProduct(id);
 
-  if (business && product) return <ProductForm key={product.id} business={business} product={product} />;
+  if (business && product)
+    return (
+      <ProductForm key={product.id} business={business} product={product} />
+    );
 
   return (
     <View style={[styles.centered, { backgroundColor: colors.background }]}>
@@ -72,9 +82,20 @@ export function EditProductScreen() {
         <EmptyState
           icon={CircleAlert}
           title={notFound ? "Product not found" : "Couldn't load product"}
-          message={notFound ? "It may belong to another business or no longer exist." : (error ?? "Please try again.")}
+          message={
+            notFound
+              ? "It may belong to another business or no longer exist."
+              : (error ?? "Please try again.")
+          }
           actionLabel={notFound ? "Go back" : "Try again"}
-          onActionPress={notFound ? () => (router.canGoBack() ? router.back() : router.replace("/products")) : reload}
+          onActionPress={
+            notFound
+              ? () =>
+                  router.canGoBack()
+                    ? router.back()
+                    : router.replace("/products")
+              : reload
+          }
         />
       )}
     </View>
@@ -87,7 +108,11 @@ type ProductFormProps = {
   initialCategoryId?: string | null;
 };
 
-function ProductForm({ business, product, initialCategoryId = null }: ProductFormProps) {
+function ProductForm({
+  business,
+  product,
+  initialCategoryId = null,
+}: ProductFormProps) {
   const router = useRouter();
   const colors = useThemeColors();
   const { categories } = useCategories();
@@ -100,7 +125,9 @@ function ProductForm({ business, product, initialCategoryId = null }: ProductFor
   const schema = useMemo(() => productFormSchema(currency), [currency]);
   const methods = useForm<ProductFormInput, unknown, ProductFormValues>({
     resolver: zodResolver(schema),
-    defaultValues: product ? toProductFormInput(product, currency) : newProductDefaults(business, initialCategoryId),
+    defaultValues: product
+      ? toProductFormInput(product, currency)
+      : newProductDefaults(business, initialCategoryId),
     mode: "onTouched",
   });
   const {
@@ -113,13 +140,18 @@ function ProductForm({ business, product, initialCategoryId = null }: ProductFor
   } = methods;
 
   const archivedCategory =
-    product?.categoryId && product.categoryActive === false ? { id: product.categoryId, name: product.categoryName ?? "Category" } : null;
+    product?.categoryId && product.categoryActive === false
+      ? { id: product.categoryId, name: product.categoryName ?? "Category" }
+      : null;
   const inactiveUnit =
-    product?.unitId && !unitsLoading && !units.some((unit) => unit.id === product.unitId)
+    product?.unitId &&
+    !unitsLoading &&
+    !units.some((unit) => unit.id === product.unitId)
       ? { id: product.unitId, name: product.unitName ?? "Unit" }
       : null;
 
-  const close = () => (router.canGoBack() ? router.back() : router.replace("/products"));
+  const close = () =>
+    router.canGoBack() ? router.back() : router.replace("/products");
 
   const save = handleSubmit(async () => {
     clearErrors("root");
@@ -130,11 +162,18 @@ function ProductForm({ business, product, initialCategoryId = null }: ProductFor
         close();
       } else {
         const created = await create(input);
-        router.replace({ pathname: "/product/[id]", params: { id: created.id } });
+        router.replace({
+          pathname: "/product/[id]",
+          params: { id: created.id },
+        });
       }
     } catch (error) {
       if (error instanceof ProductValidationError) {
-        setError(error.field, { message: error.message }, { shouldFocus: true });
+        setError(
+          error.field,
+          { message: error.message },
+          { shouldFocus: true },
+        );
       } else {
         console.error("[products] Failed to save product", error);
         setError("root.save", { message: SAVE_ERROR });
@@ -244,14 +283,17 @@ function ProductForm({ business, product, initialCategoryId = null }: ProductFor
               title="Track stock"
               description={
                 business.stockTrackingEnabled
-                  ? "Count this product's quantity once inventory is available."
+                  ? "If checked, you can record stock movements for this product."
                   : "Stock tracking is off for your business. You can still turn it on for this product."
               }
             />
           </Card>
         </EditSection>
 
-        <EditSection title="Identification" description="Optional. Must be unique in this business.">
+        <EditSection
+          title="Identification"
+          description="Optional. Must be unique in this business."
+        >
           <FormTextField
             name="sku"
             nextField="barcode"
