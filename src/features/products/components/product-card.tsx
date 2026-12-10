@@ -26,33 +26,35 @@ export const ProductCard = memo(function ProductCard({ product, currency, onOpen
 
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <PressableScale
-        accessibilityRole="button"
-        accessibilityLabel={`${product.name}, ${category}, ${price}${product.isActive ? "" : ", archived"}`}
-        accessibilityHint="Opens product details"
-        pressedScale={0.98}
-        onPress={() => onOpen(product)}
-        style={styles.main}
-      >
-        <ProductThumbnail uri={product.imageUri} muted={!product.isActive} />
-        <View style={styles.text}>
-          <AppText variant="label" numberOfLines={1} tone={product.isActive ? "default" : "secondary"}>
-            {product.name}
-          </AppText>
-          <AppText variant="caption" tone="secondary" numberOfLines={1}>
-            {category}
-            {product.sku ? ` · SKU ${product.sku}` : ""}
-          </AppText>
-          <AppText variant="label" tone="primary">
-            {price}
-            {product.unitSymbol ? (
-              <AppText variant="caption" tone="muted">
-                {` / ${product.unitSymbol}`}
-              </AppText>
-            ) : null}
-          </AppText>
-        </View>
-      </PressableScale>
+      <View style={styles.mainSlot}>
+        <PressableScale
+          accessibilityRole="button"
+          accessibilityLabel={`${product.name}, ${category}, ${price}${product.isActive ? "" : ", archived"}`}
+          accessibilityHint="Opens product details"
+          pressedScale={0.98}
+          onPress={() => onOpen(product)}
+          style={styles.main}
+        >
+          <ProductThumbnail uri={product.imageUri} muted={!product.isActive} />
+          <View style={styles.text}>
+            <AppText variant="label" numberOfLines={1} tone={product.isActive ? "default" : "secondary"}>
+              {product.name}
+            </AppText>
+            <AppText variant="caption" tone="secondary" numberOfLines={1}>
+              {category}
+              {product.sku ? ` · SKU ${product.sku}` : ""}
+            </AppText>
+            <AppText variant="label" tone="primary">
+              {price}
+              {product.unitSymbol ? (
+                <AppText variant="caption" tone="muted">
+                  {` / ${product.unitSymbol}`}
+                </AppText>
+              ) : null}
+            </AppText>
+          </View>
+        </PressableScale>
+      </View>
       <PressableScale
         accessibilityRole="button"
         accessibilityLabel={`More actions for ${product.name}`}
@@ -75,8 +77,11 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     paddingLeft: Spacing.md,
   },
-  main: {
+  mainSlot: {
     flex: 1,
+    minWidth: 0,
+  },
+  main: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.md,
