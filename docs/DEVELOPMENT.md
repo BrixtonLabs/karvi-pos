@@ -84,6 +84,14 @@ Every pull request into `main`, `staging` or `prod`, and every push to `main`, r
 
 Lint, typecheck and the tests all run even if an earlier one fails, so you see every problem in one run. The job fails if any of them fails.
 
+## Dependency Updates
+
+Dependabot checks for updates every Monday and opens pull requests into `main`. It waits until a version has been published for 5 days before proposing it, so broken or malicious releases are usually withdrawn first.
+
+- **Patch and minor updates** get auto-merge enabled by `.github/workflows/dependabot-auto-merge.yml`. They are squash-merged only after **Quality Gates** passes.
+- **Major updates** are left open for a maintainer to review.
+- **Expo SDK, React and React Native packages** are excluded from Dependabot. Upgrade them together with `npx expo install --fix` as part of an SDK upgrade.
+
 ## Expo Development Workflow
 
 - Add packages with `npx expo install <package>` so the versions match SDK 58. Do not use `pnpm add` for Expo or React Native packages.
