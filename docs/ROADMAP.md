@@ -25,11 +25,11 @@ This roadmap shows what exists in Karvi today and what is planned. It has no del
 - 🚧 Product photos. The database stores a photo URI, but picking a photo is not built yet, so the field is hidden.
 - 📋 Barcode scanning with the camera.
 
-## 3. Inventory Management 🚧
+## 3. Inventory Management ✅
 
 - ✅ Stock quantities per product, with an opening stock when adding a product.
 - ✅ Stock adjustments with a reason and history.
-- 📋 Low stock alerts, using the existing business preference.
+- ✅ Low stock alerts per product, with a list filter, a Home dashboard count and device notifications, using the existing business preference.
 
 ## 4. POS and Sales 📋
 

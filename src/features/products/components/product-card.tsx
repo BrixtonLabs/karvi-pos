@@ -4,7 +4,7 @@ import { StyleSheet, View } from "react-native";
 
 import { AppText, PressableScale } from "@/components/ui";
 import { Radius, Spacing } from "@/constants/spacing";
-import type { ProductWithRelations } from "@/domain/product";
+import { isLowStock, type ProductWithRelations } from "@/domain/product";
 import { useThemeColors } from "@/hooks/use-theme-colors";
 import { formatMoney } from "@/lib/money";
 
@@ -16,17 +16,19 @@ type ProductCardProps = {
   product: ProductWithRelations;
   currency: string;
   showStock: boolean;
+  showLowStock: boolean;
   onOpen: (product: ProductWithRelations) => void;
   onMore: (product: ProductWithRelations) => void;
 };
 
-export const ProductCard = memo(function ProductCard({ product, currency, showStock, onOpen, onMore }: ProductCardProps) {
+export const ProductCard = memo(function ProductCard({ product, currency, showStock, showLowStock, onOpen, onMore }: ProductCardProps) {
   const colors = useThemeColors();
   const price = formatMoney(product.sellingPrice, currency);
   const category = categoryLabel(product);
   const tracked = showStock && product.trackStock;
   const inStock = product.stockQuantity > 0;
-  const stock = tracked ? (inStock ? `${stockLabel(product)} in stock` : "Out of stock") : null;
+  const low = tracked && showLowStock && inStock && isLowStock(product);
+  const stock = tracked ? (!inStock ? "Out of stock" : low ? `Low stock · ${stockLabel(product)}` : `${stockLabel(product)} in stock`) : null;
 
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -58,7 +60,7 @@ export const ProductCard = memo(function ProductCard({ product, currency, showSt
                 ) : null}
               </AppText>
               {stock && (
-                <AppText variant="caption" numberOfLines={1} tone="secondary" style={[styles.stock, !inStock && { color: colors.danger }]}>
+                <AppText variant="caption" numberOfLines={1} tone="secondary" style={[styles.stock, !inStock && { color: colors.danger }, low && { color: colors.warning }]}>
                   {stock}
                 </AppText>
               )}

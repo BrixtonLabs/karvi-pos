@@ -21,7 +21,7 @@ import type { Product, ProductCounts, ProductQuery, ProductWithRelations } from 
 
 import { productFormSchema, type ProductFormInput, type ProductFormValues } from "../schemas/product.schema";
 
-export type ProductField = "sku" | "barcode" | "categoryId" | "unitId" | "openingStock";
+export type ProductField = "sku" | "barcode" | "categoryId" | "unitId" | "openingStock" | "lowStockLevel";
 
 export class ProductValidationError extends Error {
   constructor(
@@ -124,6 +124,7 @@ function toChanges(values: ProductFormValues) {
     sellingPrice: values.sellingPrice,
     imageUri: values.imageUri,
     trackStock: values.trackStock,
+    lowStockLevel: values.lowStockLevel,
   };
 }
 

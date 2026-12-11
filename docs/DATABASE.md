@@ -11,7 +11,7 @@ On every launch the app:
 
 ## Tables
 
-The schema below is the result of migrations 1 to 6.
+The schema below is the result of migrations 1 to 7.
 
 ```
 owners ──< businesses ──< categories >── category_templates
@@ -118,6 +118,7 @@ Business-owned.
 | `image_uri` | TEXT | Local file URI. The form field is hidden for now. |
 | `track_stock` | INTEGER | 0 or 1. |
 | `stock_quantity` | INTEGER | Stock on hand in thousandths of the product's unit, so 1.5 kg is stored as 1500. Defaults to 0. Set from the opening stock when the product is created. After that it only changes through a stock adjustment, which writes a `stock_movements` row in the same transaction; editing a product never changes it. |
+| `low_stock_level` | INTEGER | Optional, in thousandths of the product's unit. Never negative. An active, stock-tracked product is low on stock when `stock_quantity <= low_stock_level`. Empty means no alert for this product. |
 | `is_active` | INTEGER | 0 when archived. |
 | `created_at`, `updated_at` | TEXT | |
 
@@ -185,6 +186,7 @@ Migrations live in `src/database/migrations/`:
 | 4 | `004_products.ts` | Adds `products` and its indexes. |
 | 5 | `005_product_stock.ts` | Adds `products.stock_quantity`, starting existing products at 0. |
 | 6 | `006_stock_movements.ts` | Adds `stock_movements` and gives every product that already has stock an `opening` movement. |
+| 7 | `007_product_low_stock_level.ts` | Adds `products.low_stock_level`, empty for existing products. |
 
 How they run (`migrations/index.ts`):
 

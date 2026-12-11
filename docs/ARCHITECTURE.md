@@ -104,6 +104,10 @@ Validation happens in two places:
 
 Money is handled as integer minor units (for example paisa for NPR) using `src/lib/money.ts`, so prices never suffer floating-point rounding. Stock quantities follow the same idea: they are integers in thousandths of a unit, handled by `src/lib/quantity.ts`, so 1.5 kg is stored as 1500. Stock only changes through the stock service in `src/features/stock/`, which records a movement for every change.
 
+### Notifications
+
+Karvi has no server, so notifications are local: the app creates them on the device with `expo-notifications`, wrapped by `src/lib/notifications.ts` (a no-op on web). The stock service reports when an adjustment removes stock and leaves a product at or below its low stock level, and the product store then shows a low stock notification if the business has stock tracking and low stock alerts on and the device allows notifications. Because stock only changes inside the app, these appear while the app is in use. Tapping one opens the product through the `url` in the notification data, handled in the root layout.
+
 ## Offline-First Design
 
 - All reads and writes go to the local database. No feature needs a network connection.

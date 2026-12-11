@@ -10,11 +10,14 @@ import { RootStack } from "@/components/navigation/root-stack";
 import { AnimatedSplash } from "@/features/splash";
 import { StartupErrorScreen } from "@/features/startup/startup-error-screen";
 import { useAppFonts } from "@/hooks/use-app-fonts";
+import { useNotificationNavigation } from "@/hooks/use-notification-navigation";
 import { useThemeColors } from "@/hooks/use-theme-colors";
+import { configureNotifications } from "@/lib/notifications";
 import { ThemeProvider, useTheme } from "@/providers/theme-provider";
 import { useAppStore } from "@/stores/app-store";
 
 SplashScreen.preventAutoHideAsync();
+configureNotifications();
 
 export default function RootLayout() {
   return (
@@ -37,6 +40,8 @@ function AppShell() {
   useEffect(() => {
     initialize();
   }, [initialize]);
+
+  useNotificationNavigation(fontsReady && status === "ready" && hasBusiness && !splashVisible);
 
   const handleSplashFinish = useCallback(() => setSplashVisible(false), []);
 

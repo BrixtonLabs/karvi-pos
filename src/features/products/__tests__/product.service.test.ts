@@ -105,7 +105,7 @@ describe("product service", () => {
 
     it.each(["-1", "1.2345", "ten", "1,000"])("rejects an opening stock of %p without writing", async (openingStock) => {
       await expect(addProduct(db, shop.id, input({ trackStock: true, openingStock }))).rejects.toThrow();
-      expect(await countProducts(db, shop.id)).toEqual({ active: 0, archived: 0 });
+      expect(await countProducts(db, shop.id)).toEqual({ active: 0, archived: 0, lowStock: 0 });
     });
 
     it("keeps the stock quantity when a product is edited, archived or restored", async () => {
@@ -297,7 +297,7 @@ describe("product service", () => {
 
       await setProductArchived(db, shop.id, coke.id, true);
       expect((await listProducts(db, shop.id, { status: "active" })).items).toHaveLength(0);
-      expect(await countProducts(db, shop.id)).toEqual({ active: 0, archived: 1 });
+      expect(await countProducts(db, shop.id)).toEqual({ active: 0, archived: 1, lowStock: 0 });
 
       await setProductArchived(db, shop.id, coke.id, false);
       expect((await listProducts(db, shop.id, { status: "active" })).items.map((p) => p.id)).toEqual([coke.id]);

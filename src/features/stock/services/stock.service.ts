@@ -1,7 +1,7 @@
 import { getProductWithRelations, setProductStockQuantity } from "@/database/repositories/product.repository";
 import { createStockMovement, getStockMovementsByProduct } from "@/database/repositories/stock-movement.repository";
 import type { Database } from "@/database/types/database.types";
-import type { ProductWithRelations } from "@/domain/product";
+import { isLowStock, type ProductWithRelations } from "@/domain/product";
 import type { StockMovement } from "@/domain/stock";
 import { ProductNotFoundError } from "@/features/products/services/product.service";
 import { formatQuantity, MAX_QUANTITY } from "@/lib/quantity";
@@ -21,6 +21,7 @@ export class StockAdjustmentError extends Error {
 export type StockAdjustmentResult = {
   product: ProductWithRelations;
   movement: StockMovement;
+  lowStockAlert: boolean;
 };
 
 export type StockHistoryPage = {
@@ -67,7 +68,7 @@ export async function adjustStock(
 
     const updated = await getProductWithRelations(tx, businessId, productId);
     if (!updated) throw new ProductNotFoundError();
-    return { product: updated, movement };
+    return { product: updated, movement, lowStockAlert: quantityChange < 0 && isLowStock(updated) };
   });
 }
 
