@@ -10,6 +10,7 @@ export default function ProductLayout() {
       <Stack.Screen name="new" options={{ presentation: "modal" }} />
       <Stack.Screen name="[id]/index" />
       <Stack.Screen name="[id]/edit" options={{ presentation: "modal" }} />
+      <Stack.Screen name="[id]/adjust-stock" options={{ presentation: "modal" }} />
     </Stack>
   );
 }

@@ -1,6 +1,7 @@
 import Archive from "lucide-react-native/icons/archive";
 import ArchiveRestore from "lucide-react-native/icons/archive-arrow-up";
 import Eye from "lucide-react-native/icons/eye";
+import Layers from "lucide-react-native/icons/layers";
 import Pencil from "lucide-react-native/icons/pencil";
 import { useCallback } from "react";
 import { StyleSheet, View } from "react-native";
@@ -20,9 +21,10 @@ type ProductActionHandlers = {
   onEdit: (product: ProductWithRelations) => void;
   onArchive: (product: ProductWithRelations) => void;
   onRestore: (product: ProductWithRelations) => void;
+  onAdjustStock?: (product: ProductWithRelations) => void;
 };
 
-export function useProductActionsSheet(currency: string, { onView, onEdit, onArchive, onRestore }: ProductActionHandlers) {
+export function useProductActionsSheet(currency: string, { onView, onEdit, onArchive, onRestore, onAdjustStock }: ProductActionHandlers) {
   const open = useActionSheetStore((state) => state.open);
 
   return useCallback(
@@ -36,6 +38,18 @@ export function useProductActionsSheet(currency: string, { onView, onEdit, onArc
           icon: Pencil,
           onPress: () => onEdit(product),
         },
+        ...(onAdjustStock && product.isActive && product.trackStock
+          ? [
+              {
+                key: "adjust-stock",
+                label: "Adjust stock",
+                description: "Record a delivery, damage or correction",
+                icon: Layers,
+                tone: "info" as const,
+                onPress: () => onAdjustStock(product),
+              },
+            ]
+          : []),
         product.isActive
           ? {
               key: "archive",
@@ -56,7 +70,7 @@ export function useProductActionsSheet(currency: string, { onView, onEdit, onArc
       ];
       open({ header: <ProductSheetHeader product={product} currency={currency} />, actions });
     },
-    [open, currency, onView, onEdit, onArchive, onRestore],
+    [open, currency, onView, onEdit, onArchive, onRestore, onAdjustStock],
   );
 }
 
