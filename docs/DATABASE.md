@@ -11,7 +11,7 @@ On every launch the app:
 
 ## Tables
 
-The schema below is the result of migrations 1 to 10.
+The schema below is the result of migrations 1 to 13.
 
 ```
 owners ──< businesses ──< categories >── category_templates
@@ -21,7 +21,13 @@ owners ──< businesses ──< categories >── category_templates
                 │            │
                 ├────< stock_movements >── sales (optional)
                 │
-                └────< sales ──< sale_items >── products
+                ├────< sales ──< sale_items >── products
+                │        │
+                │        └──< sale_payments >── banks (optional)
+                │
+                ├────< banks
+                │
+                └────< balance_adjustments >── banks (optional)
 ```
 
 ### `app_metadata`
@@ -159,6 +165,22 @@ Business-owned. One row per completed sale. Rows are never edited or deleted.
 | `total` | INTEGER | Amount to pay, in minor units: `subtotal` minus `discount_amount` plus `tax_amount`. |
 | `created_at` | TEXT | When the sale was completed. |
 
+How the sale was paid is in `sale_payments`.
+
+### `sale_payments`
+
+How a sale was paid. One row per payment method used, so a bill can be split, for example 3,000 by eSewa and 2,000 in cash. The amounts of a sale's rows add up to its `total`. Rows are never edited or deleted.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | TEXT | Primary key, UUID. |
+| `sale_id` | TEXT | References `sales(id)`, `ON DELETE RESTRICT`. |
+| `method` | TEXT | `cash`, `wallet` or `bank_transfer`. |
+| `wallet` | TEXT | `esewa` or `khalti`. Set only, and always, for `wallet`. |
+| `bank_id` | TEXT | References `banks(id)`, `ON DELETE RESTRICT`. Set only, and always, for `bank_transfer`. |
+| `amount` | INTEGER | Minor units. Not negative. |
+| `position` | INTEGER | Order of the payment in the sale. |
+
 ### `sale_items`
 
 The lines of a sale. They belong to the business through `sale_id`. Each line copies what it needs from the product, so later edits to a product never change a past sale.
@@ -178,6 +200,35 @@ The lines of a sale. They belong to the business through `sale_id`. Each line co
 | `discount_amount` | INTEGER | The discount on this line in minor units. |
 | `line_total` | INTEGER | `unit_price` times `quantity`, rounded to the nearest minor unit, minus `discount_amount`. |
 | `position` | INTEGER | Order of the line in the sale. |
+
+### `banks`
+
+Business-owned. The bank accounts customers transfer money to. Banks are archived, never deleted, so old sales keep theirs.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | TEXT | Primary key, UUID. |
+| `business_id` | TEXT | References `businesses(id)`, `ON DELETE RESTRICT`. |
+| `name` | TEXT | Required. Usually picked from the list of Nepali banks in `src/domain/nepal-banks.ts`. |
+| `account_number` | TEXT | Optional. The name and account number together are unique per business, ignoring case. |
+| `is_active` | INTEGER | 0 when archived. Archived banks can't be chosen for new sales. |
+| `created_at`, `updated_at` | TEXT | |
+
+### `balance_adjustments`
+
+Business-owned. Opening balances, and money added to or taken out of the cash, a wallet or a bank balance by hand. Adjustments are never edited or deleted; an opening balance is replaced when it is set again. A balance is the sum of the sales paid that way plus these rows; it is not stored.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | TEXT | Primary key, UUID. |
+| `business_id` | TEXT | References `businesses(id)`, `ON DELETE RESTRICT`. |
+| `kind` | TEXT | `adjustment` or `opening`. At most one `opening` row per account. |
+| `method` | TEXT | `cash`, `wallet` or `bank_transfer`. |
+| `wallet` | TEXT | `esewa` or `khalti`. Set only, and always, for `wallet`. |
+| `bank_id` | TEXT | References `banks(id)`, `ON DELETE RESTRICT`. Set only, and always, for `bank_transfer`. |
+| `amount` | INTEGER | Minor units. Positive adds money, negative takes it out. Never 0. Always above 0 for an opening balance. |
+| `note` | TEXT | Optional. |
+| `created_at` | TEXT | |
 
 ## Identifiers
 
@@ -207,8 +258,13 @@ Every business-owned table has a `business_id` column. Repositories filter every
 | `stock_movements` | `stock_movements_sale_idx (sale_id)` | The stock changes of a sale. |
 | `sales` | `sales_business_number_idx (business_id, sale_number)` unique | One sale number per business. |
 | `sales` | `sales_business_created_idx (business_id, created_at)` | Recent sales and totals for a day. |
+| `sale_payments` | `sale_payments_sale_idx (sale_id, position)` | The payments of a sale, in order. |
+| `sale_payments` | `sale_payments_bank_idx (bank_id)` | Payments into a bank. |
 | `sale_items` | `sale_items_sale_idx (sale_id, position)` | The lines of a sale, in order. |
 | `sale_items` | `sale_items_product_idx (product_id)` | Sales of a product. |
+| `banks` | `banks_business_account_idx` unique `(business_id, name COLLATE NOCASE, COALESCE(account_number, ''))` | One account per bank and account number. |
+| `balance_adjustments` | `balance_adjustments_business_idx (business_id, created_at)` | Recent adjustments. |
+| `balance_adjustments` | `balance_adjustments_opening_idx` unique `(business_id, method, wallet, bank_id)` where `kind = 'opening'` | One opening balance per account. |
 
 ## Data Integrity
 
@@ -238,6 +294,9 @@ Migrations live in `src/database/migrations/`:
 | 8 | `008_sales.ts` | Adds `sales` and `sale_items`, and `stock_movements.sale_id`, empty for existing movements. |
 | 9 | `009_sale_discounts.ts` | Adds the discount columns to `sales` and `sale_items`. Existing sales have no discount. |
 | 10 | `010_sale_tax.ts` | Adds `sales.tax_rate` and `sales.tax_amount`. Existing sales have no tax. |
+| 11 | `011_sale_payments.ts` | Adds `banks`, `balance_adjustments`, `sales.payment_method`, `sales.wallet` and `sales.bank_id`. Existing sales are recorded as cash. |
+| 12 | `012_payment_wallets.ts` | Repairs databases that ran an earlier development version of migration 11, which had an `online` method instead of wallets: rebuilds `sales` and `balance_adjustments`, turns `online` into eSewa and lets two accounts share a bank name. Does nothing on other databases. |
+| 13 | `013_sale_payment_splits.ts` | Adds `sale_payments` so one sale can be paid in several ways. Each existing sale gets one payment for its whole total, and `sales` is rebuilt without `payment_method`, `wallet` and `bank_id`. |
 
 How they run (`migrations/index.ts`):
 
@@ -252,6 +311,8 @@ How they run (`migrations/index.ts`):
 3. Add any new table to `dropAllTables` in `initialize.ts` (used only by the developer reset).
 4. Add a test in `src/database/__tests__/` that builds a database at the previous version with realistic data, runs the migration and checks the data survived. See `migration-003.test.ts`.
 5. Update this document.
+
+SQLite can't change a column's `CHECK` constraint in place, so a migration that has to rebuild a table sets `rebuildsTables: true`. The runner then turns foreign keys off around that migration, as SQLite requires for a rebuild, and runs `PRAGMA foreign_key_check` before committing, so a rebuild that breaks a reference is rolled back.
 
 ### Safe Migration Practices
 

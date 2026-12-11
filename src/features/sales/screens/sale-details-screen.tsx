@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LoadingSpinner } from "@/components/feedback/loading-spinner";
 import { AppText, Button, Card, EmptyState, IconButton } from "@/components/ui";
 import { Radius, Spacing } from "@/constants/spacing";
+import { paymentLabel, PAYMENT_METHOD_LABELS, shortPaymentLabel, type SalePaymentLine } from "@/domain/payment";
 import type { SaleWithItems } from "@/domain/sale";
 import { formatDateTime } from "@/features/products/utils/product-formatters";
 import { useThemeColors } from "@/hooks/use-theme-colors";
@@ -55,6 +56,7 @@ function SaleDetails({ sale, justCompleted, onBack }: { sale: SaleWithItems; jus
   const insets = useSafeAreaInsets();
   const currency = useAppStore((state) => state.activeBusiness?.currency ?? "NPR");
   const total = formatMoney(sale.total, currency);
+  const single = sale.payments.length === 1 ? sale.payments[0] : null;
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -154,6 +156,36 @@ function SaleDetails({ sale, justCompleted, onBack }: { sale: SaleWithItems; jus
               {total}
             </AppText>
           </View>
+          <View style={[styles.divider, { backgroundColor: colors.border }]} />
+          {single ? (
+            <View style={styles.row} accessible accessibilityLabel={`Paid by ${paymentLabel(single)}`}>
+              <AppText tone="secondary">Paid by</AppText>
+              <View style={styles.paidBy}>
+                <AppText variant="label" style={styles.alignEnd}>
+                  {single.method === "bank_transfer" ? PAYMENT_METHOD_LABELS.bank_transfer : paymentLabel(single)}
+                </AppText>
+                {single.method === "bank_transfer" && single.bankName && (
+                  <AppText variant="caption" tone="secondary" style={styles.alignEnd}>
+                    {single.bankName}
+                  </AppText>
+                )}
+              </View>
+            </View>
+          ) : (
+            <>
+              <View style={styles.row}>
+                <AppText tone="secondary" style={styles.rowText}>
+                  Paid by
+                </AppText>
+                <AppText variant="caption" tone="secondary">
+                  {sale.payments.length} payments
+                </AppText>
+              </View>
+              {sale.payments.map((payment) => (
+                <SplitPaymentRow key={payment.id} payment={payment} currency={currency} />
+              ))}
+            </>
+          )}
         </Card>
       </ScrollView>
 
@@ -166,6 +198,26 @@ function SaleDetails({ sale, justCompleted, onBack }: { sale: SaleWithItems; jus
         <Button label="Done" variant="soft" size="lg" onPress={onBack} style={styles.flex} />
         <Button label="New sale" icon={Plus} size="lg" onPress={() => router.replace("/sale/new")} style={styles.flex} />
       </View>
+    </View>
+  );
+}
+
+function SplitPaymentRow({ payment, currency }: { payment: SalePaymentLine; currency: string }) {
+  const label = shortPaymentLabel(payment);
+  const kind = payment.method === "cash" ? null : PAYMENT_METHOD_LABELS[payment.method];
+  const amount = formatMoney(payment.amount, currency);
+
+  return (
+    <View style={styles.row} accessible accessibilityLabel={`${label}${kind ? `, ${kind}` : ""}, ${amount}`}>
+      <View style={styles.rowText}>
+        <AppText variant="label">{label}</AppText>
+        {kind && (
+          <AppText variant="caption" tone="secondary">
+            {kind}
+          </AppText>
+        )}
+      </View>
+      <AppText variant="label">{amount}</AppText>
     </View>
   );
 }
@@ -223,6 +275,15 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     gap: Spacing.xxs,
+  },
+  paidBy: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: "flex-end",
+    gap: Spacing.xxs,
+  },
+  alignEnd: {
+    textAlign: "right",
   },
   divider: {
     height: StyleSheet.hairlineWidth,

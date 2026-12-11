@@ -1,8 +1,10 @@
+import { getBankById } from "@/database/repositories/bank.repository";
 import { getBusinessById } from "@/database/repositories/business.repository";
 import { getProductWithRelations, setProductStockQuantity } from "@/database/repositories/product.repository";
 import {
   createSale,
   createSaleItem,
+  createSalePayment,
   getNextSaleNumber,
   getSaleById,
   getSaleItems,
@@ -11,11 +13,12 @@ import {
 } from "@/database/repositories/sale.repository";
 import { createStockMovement } from "@/database/repositories/stock-movement.repository";
 import type { Database, SqlExecutor } from "@/database/types/database.types";
+import { DEFAULT_PAYMENT_METHOD, isPaymentMethod, isWallet, MAX_SALE_PAYMENTS, type SalePaymentInput } from "@/domain/payment";
 import { isLowStock, type ProductWithRelations } from "@/domain/product";
 import { SALE_MAX_LINES, type Sale, type SaleLineInput, type SalesSummary, type SaleWithItems } from "@/domain/sale";
 import { BusinessRequiredError } from "@/features/products/services/product.service";
 import { discountAmount, isValidDiscount, type Discount } from "@/lib/discount";
-import { lineTotal, MAX_MINOR_AMOUNT } from "@/lib/money";
+import { formatMoney, lineTotal, MAX_MINOR_AMOUNT } from "@/lib/money";
 import { MAX_QUANTITY } from "@/lib/quantity";
 import { taxAmount, taxRateOf } from "@/lib/tax";
 
@@ -91,7 +94,30 @@ async function loadSale(db: SqlExecutor, businessId: string, id: string): Promis
 
 export type CompleteSaleOptions = {
   discount?: Discount | null;
+  payments?: readonly SalePaymentInput[];
 };
+
+function checkPayments(payments: readonly SalePaymentInput[]): SalePaymentInput[] {
+  if (payments.length === 0) throw new SaleError("Choose how this sale was paid.");
+  if (payments.length > MAX_SALE_PAYMENTS) throw new SaleError(`A sale can be split into at most ${MAX_SALE_PAYMENTS} payments.`);
+  const split = payments.length > 1;
+  return payments.map((payment) => {
+    if (!isPaymentMethod(payment.method)) throw new SaleError("Choose how this sale was paid.");
+    if (payment.method === "wallet" && !isWallet(payment.wallet)) throw new SaleError("Choose eSewa or Khalti for this sale.");
+    if (payment.method === "bank_transfer" && !payment.bankId) throw new SaleError("Choose the bank this sale was paid into.");
+    const amount = payment.amount ?? null;
+    if (split && amount === null) throw new SaleError("Enter how much was paid each way.");
+    if (amount !== null && (!Number.isSafeInteger(amount) || amount < (split ? 1 : 0) || amount > MAX_MINOR_AMOUNT)) {
+      throw new SaleError("One of the payment amounts is not valid.");
+    }
+    return {
+      method: payment.method,
+      wallet: payment.method === "wallet" ? payment.wallet : null,
+      bankId: payment.method === "bank_transfer" ? payment.bankId : null,
+      amount,
+    };
+  });
+}
 
 export async function completeSale(
   db: Database,
@@ -102,10 +128,17 @@ export async function completeSale(
   const merged = mergeLines(lines);
   const saleDiscount = options.discount ?? null;
   if (saleDiscount && !isValidDiscount(saleDiscount)) throw new SaleError("The discount on this sale is not valid.");
+  const payments = checkPayments(options.payments ?? [{ method: DEFAULT_PAYMENT_METHOD, wallet: null, bankId: null }]);
 
   return db.transaction(async (tx) => {
     const business = await getBusinessById(tx, businessId);
     if (!business) throw new BusinessRequiredError();
+
+    for (const bankId of new Set(payments.map((payment) => payment.bankId).filter((id): id is string => id !== null))) {
+      const bank = await getBankById(tx, businessId, bankId);
+      if (!bank) throw new SaleError("The bank for this sale no longer exists. Choose another one.");
+      if (!bank.isActive) throw new SaleError(`"${bank.name}" is archived. Restore it or choose another bank.`);
+    }
 
     const priced: {
       product: ProductWithRelations;
@@ -154,6 +187,11 @@ export async function completeSale(
     const total = subtotal - saleDiscountAmount + (tax ?? 0);
     if (tax === null || total > MAX_MINOR_AMOUNT) throw new SaleError("The total for this sale is too large.");
 
+    const paid = payments.reduce((sum, payment) => sum + (payment.amount ?? total), 0);
+    if (paid !== total) {
+      throw new SaleError(`The payments add up to ${formatMoney(paid, business.currency)}, but the sale total is ${formatMoney(total, business.currency)}.`);
+    }
+
     const sale = await createSale(tx, {
       businessId,
       saleNumber: await getNextSaleNumber(tx, businessId),
@@ -165,6 +203,17 @@ export async function completeSale(
       taxAmount: tax,
       total,
     });
+
+    for (const [position, payment] of payments.entries()) {
+      await createSalePayment(tx, {
+        saleId: sale.id,
+        method: payment.method,
+        wallet: payment.wallet,
+        bankId: payment.bankId,
+        amount: payment.amount ?? total,
+        position,
+      });
+    }
 
     const lowStock: ProductWithRelations[] = [];
     for (const [position, { product, quantity, discount, discountAmount: lineDiscount, total, deductsStock }] of priced.entries()) {

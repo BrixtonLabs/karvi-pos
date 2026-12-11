@@ -36,7 +36,8 @@ This roadmap shows what exists in Karvi today and what is planned. It has no del
 - ✅ Create a sale with a cart and quantities. Stock is reduced and recorded in the stock history.
 - ✅ Discounts on a line or the whole sale, as an amount or a percentage.
 - ✅ Tax using the business's default tax rate, added on top of the amount after discounts.
-- 📋 Payment methods and receipts.
+- ✅ Record how each sale was paid: cash, eSewa, Khalti or bank transfer to one of the business's banks, or split between them, with opening balances and balances that can be adjusted.
+- 📋 Receipts.
 - 📋 Sales history and returns.
 
 ## 5. Customers and Credit 📋

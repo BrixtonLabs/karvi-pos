@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LoadingSpinner } from "@/components/feedback/loading-spinner";
 import { AppText, Button, Card, EmptyState, IconButton, PressableScale, SearchField } from "@/components/ui";
 import { Radius, Spacing } from "@/constants/spacing";
+import type { SalePaymentInput } from "@/domain/payment";
 import type { ProductWithRelations } from "@/domain/product";
 import { ProductThumbnail } from "@/features/products/components/product-thumbnail";
 import { useProducts } from "@/features/products/hooks/use-products";
@@ -33,6 +34,7 @@ import { useSaleStore } from "@/stores/sale-store";
 
 import { cartLineAmounts, cartTotals, exceedsStock, stockLimit } from "../cart-totals";
 import { DiscountSheet, type DiscountTarget } from "../components/discount-sheet";
+import { PaymentSheet } from "../components/payment-sheet";
 import { QuantityStepper } from "../components/quantity-stepper";
 import { useCartSync } from "../hooks/use-cart";
 import { InsufficientStockError, SaleError, type StockShortage } from "../services/sale.service";
@@ -72,6 +74,7 @@ export function NewSaleScreen() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [discountTarget, setDiscountTarget] = useState<DiscountTarget | null>(null);
+  const [paying, setPaying] = useState(false);
   const [query, setQuery] = useState("");
   const search = useDebouncedValue(query.trim(), 250);
 
@@ -97,18 +100,19 @@ export function NewSaleScreen() {
       { text: "Clear", style: "destructive", onPress: clear },
     ]);
 
-  const submit = async () => {
+  const submit = async (payments: SalePaymentInput[]) => {
     setSaving(true);
     setSaveError(null);
     try {
       const { sale } = await complete(
         lines.map((line) => ({ productId: line.product.id, quantity: line.quantity, discount: line.discount })),
-        { discount: saleDiscount },
+        { discount: saleDiscount, payments },
       );
       clear();
       router.replace({ pathname: "/sale/[id]", params: { id: sale.id, completed: "1" } });
     } catch (saleError) {
       setSaving(false);
+      setPaying(false);
       if (saleError instanceof InsufficientStockError) {
         Alert.alert("Not enough stock", shortageMessage(saleError.shortages));
       } else if (saleError instanceof SaleError) {
@@ -310,17 +314,32 @@ export function NewSaleScreen() {
         </View>
         {showCart ? (
           <Button
-            label={saving ? "Saving…" : "Complete sale"}
+            label="Take payment"
             icon={Check}
             size="lg"
-            loading={saving}
             disabled={saving || !totals.valid || overStock}
-            onPress={() => void submit()}
+            onPress={() => {
+              setSaveError(null);
+              setPaying(true);
+            }}
           />
         ) : (
           <Button label="View cart" icon={ShoppingCart} size="lg" disabled={lines.length === 0} onPress={() => setReviewing(true)} />
         )}
       </View>
+      {paying && showCart && (
+        <PaymentSheet
+          total={totals.total}
+          currency={currency}
+          saving={saving}
+          onSubmit={(payments) => void submit(payments)}
+          onAddBank={() => {
+            setPaying(false);
+            router.push("/banks/new");
+          }}
+          onClose={() => setPaying(false)}
+        />
+      )}
       {discountTarget && (
         <DiscountSheet key={discountTarget.key} target={discountTarget} currency={currency} onClose={() => setDiscountTarget(null)} />
       )}
