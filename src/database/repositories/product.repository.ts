@@ -28,6 +28,7 @@ function toProduct(row: ProductRow): Product {
     imageUri: row.image_uri,
     trackStock: fromSqlBoolean(row.track_stock),
     stockQuantity: row.stock_quantity,
+    lowStockLevel: row.low_stock_level,
     isActive: fromSqlBoolean(row.is_active),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -54,6 +55,10 @@ const SELECT_WITH_RELATIONS = `
     LEFT JOIN categories c ON c.id = p.category_id
     LEFT JOIN units u ON u.id = p.unit_id`;
 
+function lowStockCondition(prefix = ""): string {
+  return `${prefix}is_active = 1 AND ${prefix}track_stock = 1 AND ${prefix}low_stock_level IS NOT NULL AND ${prefix}stock_quantity <= ${prefix}low_stock_level`;
+}
+
 function escapeLike(term: string): string {
   return term.replace(/[\\%_]/g, (char) => `\\${char}`);
 }
@@ -65,8 +70,8 @@ export async function createProduct(db: SqlExecutor, input: NewProduct): Promise
   await db.run(
     `INSERT INTO products (
        id, business_id, category_id, unit_id, name, sku, barcode, description,
-       cost_price, selling_price, image_uri, track_stock, stock_quantity, is_active, created_at, updated_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+       cost_price, selling_price, image_uri, track_stock, stock_quantity, low_stock_level, is_active, created_at, updated_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
     [
       id,
       input.businessId,
@@ -81,6 +86,7 @@ export async function createProduct(db: SqlExecutor, input: NewProduct): Promise
       emptyToNull(input.imageUri),
       toSqlBoolean(input.trackStock),
       input.stockQuantity ?? 0,
+      input.lowStockLevel ?? null,
       timestamp,
       timestamp,
     ],
@@ -124,6 +130,9 @@ export async function getProductsByBusiness(
     where.push("p.category_id = ?");
     params.push(query.categoryId);
   }
+  if (query.lowStock) {
+    where.push(lowStockCondition("p."));
+  }
   const term = query.search?.trim();
   if (term) {
     const like = `%${escapeLike(term)}%`;
@@ -158,14 +167,15 @@ export function searchProducts(db: SqlExecutor, businessId: string, search: stri
 }
 
 export async function getProductCounts(db: SqlExecutor, businessId: string): Promise<ProductCounts> {
-  const row = await db.getFirst<{ active: number | null; archived: number | null }>(
+  const row = await db.getFirst<{ active: number | null; archived: number | null; low_stock: number | null }>(
     `SELECT SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) AS active,
-            SUM(CASE WHEN is_active = 0 THEN 1 ELSE 0 END) AS archived
+            SUM(CASE WHEN is_active = 0 THEN 1 ELSE 0 END) AS archived,
+            SUM(CASE WHEN ${lowStockCondition()} THEN 1 ELSE 0 END) AS low_stock
        FROM products
       WHERE business_id = ?`,
     [businessId],
   );
-  return { active: row?.active ?? 0, archived: row?.archived ?? 0 };
+  return { active: row?.active ?? 0, archived: row?.archived ?? 0, lowStock: row?.low_stock ?? 0 };
 }
 
 async function findByIdentifier(
@@ -213,6 +223,7 @@ const COLUMN_BY_FIELD: Record<keyof ProductUpdate, string> = {
   sellingPrice: "selling_price",
   imageUri: "image_uri",
   trackStock: "track_stock",
+  lowStockLevel: "low_stock_level",
 };
 
 function toSqlValue(key: keyof ProductUpdate, value: ProductUpdate[keyof ProductUpdate]): SqlValue {

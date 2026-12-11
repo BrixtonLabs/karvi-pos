@@ -7,9 +7,10 @@ import { owners } from "./003_owners";
 import { products } from "./004_products";
 import { productStock } from "./005_product_stock";
 import { stockMovements } from "./006_stock_movements";
+import { productLowStockLevel } from "./007_product_low_stock_level";
 import type { Migration } from "./types";
 
-export const MIGRATIONS: readonly Migration[] = [initialSchema, categoryTemplates, owners, products, productStock, stockMovements];
+export const MIGRATIONS: readonly Migration[] = [initialSchema, categoryTemplates, owners, products, productStock, stockMovements, productLowStockLevel];
 
 export const LATEST_DATABASE_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 

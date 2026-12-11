@@ -158,8 +158,8 @@ describe("product repository", () => {
     expect(names(await getProductsByBusiness(db, businessId, { limit: 2 }))).toEqual(["apple", "Fanta"]);
     expect(names(await getProductsByBusiness(db, businessId, { limit: 2, offset: 2 }))).toEqual(["Sprite"]);
 
-    expect(await getProductCounts(db, businessId)).toEqual({ active: 2, archived: 1 });
-    expect(await getProductCounts(db, "missing")).toEqual({ active: 0, archived: 0 });
+    expect(await getProductCounts(db, businessId)).toEqual({ active: 2, archived: 1, lowStock: 0 });
+    expect(await getProductCounts(db, "missing")).toEqual({ active: 0, archived: 0, lowStock: 0 });
   });
 
   it("updates fields while preserving identity and creation time", async () => {
