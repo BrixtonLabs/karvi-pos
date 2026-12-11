@@ -21,7 +21,7 @@ export class StockAdjustmentError extends Error {
 export type StockAdjustmentResult = {
   product: ProductWithRelations;
   movement: StockMovement;
-  becameLow: boolean;
+  lowStockAlert: boolean;
 };
 
 export type StockHistoryPage = {
@@ -68,7 +68,7 @@ export async function adjustStock(
 
     const updated = await getProductWithRelations(tx, businessId, productId);
     if (!updated) throw new ProductNotFoundError();
-    return { product: updated, movement, becameLow: !isLowStock(product) && isLowStock(updated) };
+    return { product: updated, movement, lowStockAlert: quantityChange < 0 && isLowStock(updated) };
   });
 }
 

@@ -108,28 +108,34 @@ describe("low stock", () => {
     });
   });
 
-  describe("when an adjustment makes a product low", () => {
-    it("reports it only when stock crosses the level", async () => {
+  describe("when an adjustment leaves a product low", () => {
+    it("alerts every time stock is removed and the product is at or below its level", async () => {
       const product = await addProduct(db, shop.id, productInput({ openingStock: "10", lowStockLevel: "5" }));
 
-      expect((await adjustStock(db, shop.id, product.id, remove("4"))).becameLow).toBe(false);
-      expect((await adjustStock(db, shop.id, product.id, remove("1"))).becameLow).toBe(true);
-      expect((await adjustStock(db, shop.id, product.id, remove("2"))).becameLow).toBe(false);
-      expect((await adjustStock(db, shop.id, product.id, add("1"))).becameLow).toBe(false);
+      expect((await adjustStock(db, shop.id, product.id, remove("4"))).lowStockAlert).toBe(false);
+      expect((await adjustStock(db, shop.id, product.id, remove("1"))).lowStockAlert).toBe(true);
+      expect((await adjustStock(db, shop.id, product.id, remove("2"))).lowStockAlert).toBe(true);
+      expect((await adjustStock(db, shop.id, product.id, remove("3", { reason: "expired" }))).lowStockAlert).toBe(true);
     });
 
-    it("reports it again after the product was restocked above the level", async () => {
-      const product = await addProduct(db, shop.id, productInput({ openingStock: "6", lowStockLevel: "5" }));
+    it("alerts for a product that was already low before the level was set", async () => {
+      const product = await addProduct(db, shop.id, productInput({ openingStock: "3" }));
+      await editProduct(db, shop.id, product.id, { ...toProductFormInput(product, "NPR"), lowStockLevel: "5" });
 
-      expect((await adjustStock(db, shop.id, product.id, remove("6"))).becameLow).toBe(true);
-      expect((await adjustStock(db, shop.id, product.id, add("20"))).becameLow).toBe(false);
-      expect((await adjustStock(db, shop.id, product.id, remove("15", { reason: "expired" }))).becameLow).toBe(true);
+      expect((await adjustStock(db, shop.id, product.id, remove("1"))).lowStockAlert).toBe(true);
     });
 
-    it("never reports products without a level", async () => {
+    it("does not alert when stock is added, even if the product is still low", async () => {
+      const product = await addProduct(db, shop.id, productInput({ openingStock: "1", lowStockLevel: "5" }));
+
+      expect((await adjustStock(db, shop.id, product.id, add("1"))).lowStockAlert).toBe(false);
+      expect((await adjustStock(db, shop.id, product.id, add("20"))).lowStockAlert).toBe(false);
+    });
+
+    it("never alerts for products without a level", async () => {
       const product = await addProduct(db, shop.id, productInput({ openingStock: "3" }));
 
-      expect((await adjustStock(db, shop.id, product.id, remove("3"))).becameLow).toBe(false);
+      expect((await adjustStock(db, shop.id, product.id, remove("3"))).lowStockAlert).toBe(false);
     });
   });
 

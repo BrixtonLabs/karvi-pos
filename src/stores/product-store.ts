@@ -51,7 +51,7 @@ export const useProductStore = create<ProductState>()((set) => {
     remove: (id) => mutate(async (businessId) => removeProduct(await getDatabase(), businessId, id)),
     adjustStock: async (id, input) => {
       const result = await mutate(async (businessId) => adjustStock(await getDatabase(), businessId, id, input));
-      if (result.becameLow) void notifyLowStock(useAppStore.getState().activeBusiness, result.product);
+      if (result.lowStockAlert) void notifyLowStock(useAppStore.getState().activeBusiness, result.product);
       return result;
     },
   };
