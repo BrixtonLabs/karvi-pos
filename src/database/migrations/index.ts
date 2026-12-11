@@ -12,9 +12,10 @@ import { sales } from "./008_sales";
 import { saleDiscounts } from "./009_sale_discounts";
 import { saleTax } from "./010_sale_tax";
 import { salePayments } from "./011_sale_payments";
+import { paymentWallets } from "./012_payment_wallets";
 import type { Migration } from "./types";
 
-export const MIGRATIONS: readonly Migration[] = [initialSchema, categoryTemplates, owners, products, productStock, stockMovements, productLowStockLevel, sales, saleDiscounts, saleTax, salePayments];
+export const MIGRATIONS: readonly Migration[] = [initialSchema, categoryTemplates, owners, products, productStock, stockMovements, productLowStockLevel, sales, saleDiscounts, saleTax, salePayments, paymentWallets];
 
 export const LATEST_DATABASE_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 
@@ -25,10 +26,19 @@ export async function runMigrations(db: Database, migrations: readonly Migration
 
   for (const migration of migrations) {
     if (migration.version <= current) continue;
-    await db.transaction(async (tx) => {
-      await migration.up(tx);
-      await setMetadata(tx, METADATA_KEYS.databaseVersion, String(migration.version));
-    });
+    if (migration.rebuildsTables) await db.exec("PRAGMA foreign_keys = OFF;");
+    try {
+      await db.transaction(async (tx) => {
+        await migration.up(tx);
+        if (migration.rebuildsTables) {
+          const broken = await tx.getAll<{ table: string }>("PRAGMA foreign_key_check;");
+          if (broken.length > 0) throw new Error(`Migration ${migration.version} left broken references in ${broken[0].table}.`);
+        }
+        await setMetadata(tx, METADATA_KEYS.databaseVersion, String(migration.version));
+      });
+    } finally {
+      if (migration.rebuildsTables) await db.exec("PRAGMA foreign_keys = ON;");
+    }
     current = migration.version;
   }
 
