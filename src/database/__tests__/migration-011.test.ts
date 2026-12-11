@@ -1,4 +1,3 @@
-import { initializeDatabase } from "@/database/initialize";
 import { runMigrations } from "@/database/migrations";
 import { initialSchema } from "@/database/migrations/001_initial_schema";
 import { categoryTemplates } from "@/database/migrations/002_category_templates";
@@ -10,12 +9,14 @@ import { productLowStockLevel } from "@/database/migrations/007_product_low_stoc
 import { sales } from "@/database/migrations/008_sales";
 import { saleDiscounts } from "@/database/migrations/009_sale_discounts";
 import { saleTax } from "@/database/migrations/010_sale_tax";
+import { salePayments } from "@/database/migrations/011_sale_payments";
 import { getMetadata, METADATA_KEYS } from "@/database/repositories/app-metadata.repository";
-import { getSaleById } from "@/database/repositories/sale.repository";
 
 import { createTestDatabase } from "./helpers/test-database";
 
 const T = "2026-12-01T00:00:00.000Z";
+
+const BEFORE = [initialSchema, categoryTemplates, owners, products, productStock, stockMovements, productLowStockLevel, sales, saleDiscounts, saleTax];
 
 describe("migration 011: sale payments", () => {
   let db: ReturnType<typeof createTestDatabase>;
@@ -23,26 +24,21 @@ describe("migration 011: sale payments", () => {
   beforeEach(async () => {
     db = createTestDatabase();
     await db.exec("PRAGMA foreign_keys = ON;");
-    await runMigrations(db, [
-      initialSchema,
-      categoryTemplates,
-      owners,
-      products,
-      productStock,
-      stockMovements,
-      productLowStockLevel,
-      sales,
-      saleDiscounts,
-      saleTax,
-    ]);
+    await runMigrations(db, BEFORE);
     await db.exec(`
       INSERT INTO businesses (id, name, business_type, onboarding_completed, created_at, updated_at)
       VALUES ('biz-1', 'Sharma Store', 'grocery_general_store', 1, '${T}', '${T}');
       INSERT INTO sales (id, business_id, sale_number, item_count, subtotal, total, created_at)
       VALUES ('s-1', 'biz-1', 1, 1, 10000, 10000, '${T}');
     `);
-    await initializeDatabase(db);
+    await runMigrations(db, [...BEFORE, salePayments]);
   });
+
+  async function saleRow() {
+    return db.getFirst<{ payment_method: string; wallet: string | null; bank_id: string | null }>(
+      "SELECT payment_method, wallet, bank_id FROM sales WHERE id = 's-1'",
+    );
+  }
 
   afterEach(() => db.close());
 
@@ -55,7 +51,7 @@ describe("migration 011: sale payments", () => {
 
   it("upgrades to at least version 11 and records existing sales as cash", async () => {
     expect(Number(await getMetadata(db, METADATA_KEYS.databaseVersion))).toBeGreaterThanOrEqual(11);
-    expect(await getSaleById(db, "biz-1", "s-1")).toMatchObject({ total: 10000, paymentMethod: "cash", wallet: null, bankId: null, bankName: null });
+    expect(await saleRow()).toEqual({ payment_method: "cash", wallet: null, bank_id: null });
   });
 
   it("only accepts known payment methods, a wallet exactly for wallets and a bank exactly for bank transfers", async () => {
@@ -70,9 +66,9 @@ describe("migration 011: sale payments", () => {
     await expect(update("bank_id = 'bank-1'")).rejects.toThrow(/CHECK/);
     await expect(update("payment_method = 'bank_transfer', bank_id = 'missing'")).rejects.toThrow(/FOREIGN KEY/);
     await expect(update("payment_method = 'wallet', wallet = 'khalti'")).resolves.toMatchObject({ changes: 1 });
-    expect(await getSaleById(db, "biz-1", "s-1")).toMatchObject({ paymentMethod: "wallet", wallet: "khalti" });
+    expect(await saleRow()).toEqual({ payment_method: "wallet", wallet: "khalti", bank_id: null });
     await expect(update("payment_method = 'bank_transfer', wallet = NULL, bank_id = 'bank-1'")).resolves.toMatchObject({ changes: 1 });
-    expect(await getSaleById(db, "biz-1", "s-1")).toMatchObject({ paymentMethod: "bank_transfer", bankId: "bank-1", bankName: "Nabil Bank" });
+    expect(await saleRow()).toEqual({ payment_method: "bank_transfer", wallet: null, bank_id: "bank-1" });
   });
 
   it("keeps each bank account unique per business, ignoring case", async () => {
@@ -107,7 +103,7 @@ describe("migration 011: sale payments", () => {
   });
 
   it("is not applied twice", async () => {
-    await expect(initializeDatabase(db)).resolves.toBeDefined();
+    await expect(runMigrations(db, [...BEFORE, salePayments])).resolves.toBe(11);
     const columns = await db.getAll<{ name: string }>("SELECT name FROM pragma_table_info('sales') WHERE name IN ('payment_method', 'wallet', 'bank_id')");
     expect(columns).toHaveLength(3);
   });

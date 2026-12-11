@@ -37,11 +37,27 @@ export const BALANCE_ENTRY_KINDS = ["adjustment", "opening"] as const;
 
 export type BalanceEntryKind = (typeof BALANCE_ENTRY_KINDS)[number];
 
-export type SalePayment = {
+export const MAX_SALE_PAYMENTS = 4;
+
+export type SalePaymentInput = {
   method: PaymentMethod;
   wallet: Wallet | null;
   bankId: string | null;
+  amount?: number | null;
 };
+
+export type SalePaymentLine = {
+  id: string;
+  saleId: string;
+  method: PaymentMethod;
+  wallet: Wallet | null;
+  bankId: string | null;
+  bankName: string | null;
+  amount: number;
+  position: number;
+};
+
+export type NewSalePaymentLine = Omit<SalePaymentLine, "id" | "bankName">;
 
 export type Bank = {
   id: string;
@@ -136,6 +152,18 @@ export function paymentLabel(payment: { method: PaymentMethod; wallet: Wallet | 
   if (payment.method === "wallet" && payment.wallet) return WALLET_LABELS[payment.wallet];
   if (payment.method === "bank_transfer" && payment.bankName) return `${PAYMENT_METHOD_LABELS.bank_transfer} · ${payment.bankName}`;
   return PAYMENT_METHOD_LABELS[payment.method];
+}
+
+export function shortPaymentLabel(payment: { method: PaymentMethod; wallet: Wallet | null; bankName: string | null }): string {
+  if (payment.method === "wallet" && payment.wallet) return WALLET_LABELS[payment.wallet];
+  if (payment.method === "bank_transfer" && payment.bankName) return payment.bankName;
+  return PAYMENT_METHOD_LABELS[payment.method];
+}
+
+export function salePaymentsLabel(payments: readonly { method: PaymentMethod; wallet: Wallet | null; bankName: string | null }[]): string {
+  if (payments.length === 0) return PAYMENT_METHOD_LABELS.cash;
+  if (payments.length === 1) return paymentLabel(payments[0]);
+  return [...new Set(payments.map(shortPaymentLabel))].join(" + ");
 }
 
 export function accountLabel(account: BalanceAccount, bankName?: string | null): string {

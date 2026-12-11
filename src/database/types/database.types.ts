@@ -134,14 +134,18 @@ export type SaleRow = {
   tax_rate: number;
   tax_amount: number;
   total: number;
-  payment_method: string;
-  wallet: string | null;
-  bank_id: string | null;
   created_at: string;
 };
 
-export type SaleWithBankRow = SaleRow & {
+export type SalePaymentRow = {
+  id: string;
+  sale_id: string;
+  method: string;
+  wallet: string | null;
+  bank_id: string | null;
   bank_name: string | null;
+  amount: number;
+  position: number;
 };
 
 export type BankRow = {

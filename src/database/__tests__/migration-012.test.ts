@@ -1,4 +1,3 @@
-import { initializeDatabase } from "@/database/initialize";
 import { runMigrations } from "@/database/migrations";
 import { initialSchema } from "@/database/migrations/001_initial_schema";
 import { categoryTemplates } from "@/database/migrations/002_category_templates";
@@ -11,10 +10,10 @@ import { sales } from "@/database/migrations/008_sales";
 import { saleDiscounts } from "@/database/migrations/009_sale_discounts";
 import { saleTax } from "@/database/migrations/010_sale_tax";
 import { salePayments } from "@/database/migrations/011_sale_payments";
+import { paymentWallets } from "@/database/migrations/012_payment_wallets";
 import type { Migration } from "@/database/migrations/types";
 import { getMetadata, METADATA_KEYS } from "@/database/repositories/app-metadata.repository";
-import { getSaleById, getSaleItems } from "@/database/repositories/sale.repository";
-import { getBalances, listBalanceAdjustments } from "@/features/payments/services/balance.service";
+import { listBalanceAdjustments } from "@/features/payments/services/balance.service";
 
 import { createTestDatabase } from "./helpers/test-database";
 
@@ -84,32 +83,39 @@ describe("migration 012: payment wallets", () => {
         VALUES ('a-1', 'biz-1', 'cash', NULL, -500, 'Taken out', '${T}'),
                ('a-2', 'biz-1', 'online', NULL, 700, NULL, '${T}');
       `);
-      await initializeDatabase(db);
+      await runMigrations(db, [...BEFORE_PAYMENTS, salePayments, paymentWallets]);
     });
+
+    const saleRow = (id: string) =>
+      db.getFirst<Record<string, unknown>>(
+        "SELECT total, discount_type, discount_value, tax_rate, payment_method, wallet, bank_id FROM sales WHERE id = ?",
+        [id],
+      );
 
     it("upgrades to version 12 and keeps every sale, line and stock movement", async () => {
       expect(Number(await getMetadata(db, METADATA_KEYS.databaseVersion))).toBe(12);
-      expect(await getSaleById(db, "biz-1", "s-1")).toMatchObject({
+      expect(await saleRow("s-1")).toEqual({
         total: 11300,
-        discount: { type: "amount", value: 2000 },
-        taxRate: 1300,
-        paymentMethod: "cash",
+        discount_type: "amount",
+        discount_value: 2000,
+        tax_rate: 1300,
+        payment_method: "cash",
         wallet: null,
+        bank_id: null,
       });
-      expect(await getSaleItems(db, "s-1")).toHaveLength(1);
-      expect(await getSaleById(db, "biz-1", "s-3")).toMatchObject({ paymentMethod: "bank_transfer", bankId: "bank-1", bankName: "Nabil Bank" });
+      expect(await db.getAll("SELECT id FROM sale_items WHERE sale_id = 's-1'")).toHaveLength(1);
+      expect(await saleRow("s-3")).toMatchObject({ payment_method: "bank_transfer", bank_id: "bank-1" });
       expect(await db.getAll("PRAGMA foreign_key_check")).toEqual([]);
     });
 
     it("turns online sales and adjustments into eSewa", async () => {
-      expect(await getSaleById(db, "biz-1", "s-2")).toMatchObject({ paymentMethod: "wallet", wallet: "esewa" });
+      expect(await saleRow("s-2")).toMatchObject({ payment_method: "wallet", wallet: "esewa" });
       expect(await listBalanceAdjustments(db, "biz-1")).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ id: "a-1", kind: "adjustment", method: "cash", amount: -500, note: "Taken out" }),
           expect.objectContaining({ id: "a-2", kind: "adjustment", method: "wallet", wallet: "esewa", amount: 700 }),
         ]),
       );
-      expect(await getBalances(db, "biz-1")).toMatchObject({ cash: 11300 - 500, wallets: { esewa: 6700, khalti: 0 } });
     });
 
     it("accepts wallets and opening balances, and still enforces foreign keys", async () => {
@@ -132,7 +138,7 @@ describe("migration 012: payment wallets", () => {
     beforeEach(async () => {
       db = createTestDatabase();
       await runMigrations(db, [...BEFORE_PAYMENTS, salePayments]);
-      await initializeDatabase(db);
+      await runMigrations(db, [...BEFORE_PAYMENTS, salePayments, paymentWallets]);
     });
 
     it("changes nothing", async () => {
