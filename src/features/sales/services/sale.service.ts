@@ -1,3 +1,4 @@
+import { getBankById } from "@/database/repositories/bank.repository";
 import { getBusinessById } from "@/database/repositories/business.repository";
 import { getProductWithRelations, setProductStockQuantity } from "@/database/repositories/product.repository";
 import {
@@ -11,6 +12,7 @@ import {
 } from "@/database/repositories/sale.repository";
 import { createStockMovement } from "@/database/repositories/stock-movement.repository";
 import type { Database, SqlExecutor } from "@/database/types/database.types";
+import { DEFAULT_PAYMENT_METHOD, isPaymentMethod, type SalePayment } from "@/domain/payment";
 import { isLowStock, type ProductWithRelations } from "@/domain/product";
 import { SALE_MAX_LINES, type Sale, type SaleLineInput, type SalesSummary, type SaleWithItems } from "@/domain/sale";
 import { BusinessRequiredError } from "@/features/products/services/product.service";
@@ -91,6 +93,7 @@ async function loadSale(db: SqlExecutor, businessId: string, id: string): Promis
 
 export type CompleteSaleOptions = {
   discount?: Discount | null;
+  payment?: SalePayment;
 };
 
 export async function completeSale(
@@ -102,10 +105,21 @@ export async function completeSale(
   const merged = mergeLines(lines);
   const saleDiscount = options.discount ?? null;
   if (saleDiscount && !isValidDiscount(saleDiscount)) throw new SaleError("The discount on this sale is not valid.");
+  const payment = options.payment ?? { method: DEFAULT_PAYMENT_METHOD, bankId: null };
+  if (!isPaymentMethod(payment.method)) throw new SaleError("Choose how this sale was paid.");
+  if (payment.method === "bank_transfer" && !payment.bankId) throw new SaleError("Choose the bank this sale was paid into.");
 
   return db.transaction(async (tx) => {
     const business = await getBusinessById(tx, businessId);
     if (!business) throw new BusinessRequiredError();
+
+    let bankId: string | null = null;
+    if (payment.method === "bank_transfer" && payment.bankId) {
+      const bank = await getBankById(tx, businessId, payment.bankId);
+      if (!bank) throw new SaleError("The bank for this sale no longer exists. Choose another one.");
+      if (!bank.isActive) throw new SaleError(`"${bank.name}" is archived. Restore it or choose another bank.`);
+      bankId = bank.id;
+    }
 
     const priced: {
       product: ProductWithRelations;
@@ -164,6 +178,8 @@ export async function completeSale(
       taxRate: tax > 0 ? taxRate : 0,
       taxAmount: tax,
       total,
+      paymentMethod: payment.method,
+      bankId,
     });
 
     const lowStock: ProductWithRelations[] = [];
