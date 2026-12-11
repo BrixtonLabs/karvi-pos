@@ -11,13 +11,15 @@ On every launch the app:
 
 ## Tables
 
-The schema below is the result of migrations 1 to 4.
+The schema below is the result of migrations 1 to 6.
 
 ```
 owners ──< businesses ──< categories >── category_templates
                 │              │
-                └────< products >── units
-                         (category optional)
+                ├────< products >── units
+                │        (category optional)
+                │            │
+                └────< stock_movements
 ```
 
 ### `app_metadata`
@@ -115,13 +117,28 @@ Business-owned.
 | `cost_price`, `selling_price` | INTEGER | Minor units (for example paisa). Never negative. |
 | `image_uri` | TEXT | Local file URI. The form field is hidden for now. |
 | `track_stock` | INTEGER | 0 or 1. |
-| `stock_quantity` | INTEGER | Stock on hand in thousandths of the product's unit, so 1.5 kg is stored as 1500. Defaults to 0. Set from the opening stock when the product is created; editing a product never changes it. |
+| `stock_quantity` | INTEGER | Stock on hand in thousandths of the product's unit, so 1.5 kg is stored as 1500. Defaults to 0. Set from the opening stock when the product is created. After that it only changes through a stock adjustment, which writes a `stock_movements` row in the same transaction; editing a product never changes it. |
 | `is_active` | INTEGER | 0 when archived. |
 | `created_at`, `updated_at` | TEXT | |
 
+### `stock_movements`
+
+Business-owned. One row for every change to a product's stock, so the rows for a product always add up to its `stock_quantity`. Rows are never edited or deleted.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | TEXT | Primary key. UUID, except rows created by migration 6, which use a random 32-character hex string. |
+| `business_id` | TEXT | References `businesses(id)`, `ON DELETE RESTRICT`. |
+| `product_id` | TEXT | References `products(id)`, `ON DELETE RESTRICT`. |
+| `reason` | TEXT | `opening`, `received`, `damaged`, `expired`, `lost` or `correction`. Never blank. |
+| `quantity_change` | INTEGER | Thousandths of the product's unit. Positive adds stock, negative removes it. Never zero. |
+| `quantity_after` | INTEGER | The product's stock right after this change. |
+| `note` | TEXT | Optional. |
+| `created_at` | TEXT | |
+
 ## Identifiers
 
-- Business-owned records (owners, businesses, categories, products) use UUID v4 strings from `expo-crypto`, generated on the device. They stay unique across devices, which matters once sync is added.
+- Business-owned records (owners, businesses, categories, products, stock movements) use UUID v4 strings from `expo-crypto`, generated on the device. They stay unique across devices, which matters once sync is added.
 - Seeded reference data (units and category templates) uses readable, stable keys, so seeds can be re-run safely with `INSERT OR IGNORE` and migrations can refer to them.
 
 ## Business Ownership
@@ -142,15 +159,19 @@ Every business-owned table has a `business_id` column. Repositories filter every
 | `products` | `products_business_active_idx (business_id, is_active)` | Active or archived products. |
 | `products` | `products_business_name_idx (business_id, name COLLATE NOCASE)` | Sorting and searching by name. |
 | `products` | `products_business_sku_idx`, `products_business_barcode_idx` unique, `COLLATE NOCASE` | Unique SKU and barcode per business. |
+| `stock_movements` | `stock_movements_product_idx (product_id, created_at)` | A product's history, newest first. |
+| `stock_movements` | `stock_movements_business_idx (business_id, created_at)` | A business's stock changes over time. |
 
 ## Data Integrity
 
 - Foreign keys are enforced on every connection.
 - `CHECK` constraints keep booleans to 0 or 1, prices non-negative, tax rates within 0 to 100 and SKUs and barcodes non-blank.
-- `stock_quantity` has no `CHECK` constraint. The service only accepts an opening stock of zero or more, and the column is left free to go negative later if sales are allowed to oversell.
+- `stock_quantity` has no `CHECK` constraint. The services only accept an opening stock of zero or more and refuse an adjustment that would take stock below zero. The column is left free to go negative later if sales are allowed to oversell.
+- `stock_movements.reason` has no list of allowed values in the schema, because sales will later add their own reasons. The stock service only accepts the reasons listed above.
+- Stock is never written directly. The stock service updates `products.stock_quantity` and inserts the matching `stock_movements` row in one transaction.
 - Services validate with Zod before writing, and translate constraint errors into readable messages.
 - Multi-step writes run inside a transaction.
-- Before deleting a product, the service counts rows in any table with a foreign key to `products` and refuses if any exist. This keeps working as new tables, such as sales lines, are added.
+- Before deleting a product, the service counts rows in any table with a foreign key to `products` and refuses if any exist. This keeps working as new tables, such as sales lines, are added. A product with stock history can therefore be archived but not deleted.
 
 ## Migrations
 
@@ -163,6 +184,7 @@ Migrations live in `src/database/migrations/`:
 | 3 | `003_owners.ts` | Adds `owners`, moves each business's owner details into a linked owner and drops `businesses.owner_name`. |
 | 4 | `004_products.ts` | Adds `products` and its indexes. |
 | 5 | `005_product_stock.ts` | Adds `products.stock_quantity`, starting existing products at 0. |
+| 6 | `006_stock_movements.ts` | Adds `stock_movements` and gives every product that already has stock an `opening` movement. |
 
 How they run (`migrations/index.ts`):
 
