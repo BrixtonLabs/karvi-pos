@@ -25,6 +25,7 @@ import {
   type ProductWithRelations,
 } from "@/domain/product";
 import { useCategories } from "@/features/categories/hooks/use-categories";
+import { useUnits } from "@/features/units/hooks/use-units";
 import { useThemeColors } from "@/hooks/use-theme-colors";
 import { currencyConfig } from "@/lib/money";
 import { useAppStore } from "@/stores/app-store";
@@ -33,7 +34,6 @@ import { ProductCategorySelector } from "../components/product-category-selector
 import { ProductUnitSelector } from "../components/product-unit-selector";
 import { useProduct } from "../hooks/use-product";
 import { useProductActions } from "../hooks/use-products";
-import { useUnits } from "../hooks/use-units";
 import {
   newProductDefaults,
   productFormSchema,

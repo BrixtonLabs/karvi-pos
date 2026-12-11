@@ -15,6 +15,7 @@ export function RootStack({ hasBusiness }: RootStackProps) {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="settings" />
         <Stack.Screen name="categories" />
+        <Stack.Screen name="units" />
         <Stack.Screen name="business" />
         <Stack.Screen name="product" />
       </Stack.Protected>

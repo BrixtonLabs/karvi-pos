@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { AppText, ChipGroup } from "@/components/ui";
 import { Spacing } from "@/constants/spacing";
 import type { Unit } from "@/domain/unit";
+import { unitTitle } from "@/features/units/unit-presentation";
 import { useThemeColors } from "@/hooks/use-theme-colors";
 
 type ProductUnitSelectorProps = {
@@ -13,13 +14,9 @@ type ProductUnitSelectorProps = {
   onChange: (unitId: string) => void;
 };
 
-function unitChipLabel(unit: Pick<Unit, "name" | "symbol">) {
-  return unit.symbol.toLowerCase() === unit.name.toLowerCase() ? unit.name : `${unit.name} (${unit.symbol})`;
-}
-
 export function ProductUnitSelector({ value, units, currentInactive, error, onChange }: ProductUnitSelectorProps) {
   const colors = useThemeColors();
-  const labels = new Map(units.map((unit) => [unit.id, unitChipLabel(unit)]));
+  const labels = new Map(units.map((unit) => [unit.id, unitTitle(unit)]));
   const options = units.map((unit) => unit.id);
   if (currentInactive && !labels.has(currentInactive.id)) {
     options.push(currentInactive.id);
