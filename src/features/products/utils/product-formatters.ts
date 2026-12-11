@@ -1,4 +1,6 @@
-import type { ProductWithRelations } from "@/domain/product";
+import type { Business } from "@/domain/business";
+import type { Product, ProductWithRelations } from "@/domain/product";
+import { formatQuantity } from "@/lib/quantity";
 
 export const UNCATEGORIZED_LABEL = "Uncategorized";
 export const ARCHIVED_CATEGORY_LABEL = "Archived category";
@@ -14,6 +16,15 @@ export function unitLabel(product: Pick<ProductWithRelations, "unitName" | "unit
   return product.unitSymbol && product.unitSymbol.toLowerCase() !== product.unitName.toLowerCase()
     ? `${product.unitName} (${product.unitSymbol})`
     : product.unitName;
+}
+
+export function showsStock(business: Pick<Business, "stockTrackingEnabled"> | null, product: Pick<Product, "trackStock">): boolean {
+  return business?.stockTrackingEnabled === true && product.trackStock;
+}
+
+export function stockLabel(product: Pick<ProductWithRelations, "stockQuantity" | "unitSymbol">): string {
+  const quantity = formatQuantity(product.stockQuantity);
+  return product.unitSymbol ? `${quantity} ${product.unitSymbol}` : quantity;
 }
 
 export function formatDateTime(iso: string): string {

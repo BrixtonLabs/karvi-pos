@@ -96,6 +96,7 @@ export type ProductRow = {
   selling_price: number;
   image_uri: string | null;
   track_stock: SqlBoolean;
+  stock_quantity: number;
   is_active: SqlBoolean;
   created_at: string;
   updated_at: string;

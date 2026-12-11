@@ -8,28 +8,32 @@ import type { ProductWithRelations } from "@/domain/product";
 import { useThemeColors } from "@/hooks/use-theme-colors";
 import { formatMoney } from "@/lib/money";
 
-import { categoryLabel } from "../utils/product-formatters";
+import { categoryLabel, stockLabel } from "../utils/product-formatters";
 
 import { ProductThumbnail } from "./product-thumbnail";
 
 type ProductCardProps = {
   product: ProductWithRelations;
   currency: string;
+  showStock: boolean;
   onOpen: (product: ProductWithRelations) => void;
   onMore: (product: ProductWithRelations) => void;
 };
 
-export const ProductCard = memo(function ProductCard({ product, currency, onOpen, onMore }: ProductCardProps) {
+export const ProductCard = memo(function ProductCard({ product, currency, showStock, onOpen, onMore }: ProductCardProps) {
   const colors = useThemeColors();
   const price = formatMoney(product.sellingPrice, currency);
   const category = categoryLabel(product);
+  const tracked = showStock && product.trackStock;
+  const inStock = product.stockQuantity > 0;
+  const stock = tracked ? (inStock ? `${stockLabel(product)} in stock` : "Out of stock") : null;
 
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <View style={styles.mainSlot}>
         <PressableScale
           accessibilityRole="button"
-          accessibilityLabel={`${product.name}, ${category}, ${price}${product.isActive ? "" : ", archived"}`}
+          accessibilityLabel={`${product.name}, ${category}, ${price}${stock ? `, ${stock}` : ""}${product.isActive ? "" : ", archived"}`}
           accessibilityHint="Opens product details"
           pressedScale={0.98}
           onPress={() => onOpen(product)}
@@ -44,14 +48,21 @@ export const ProductCard = memo(function ProductCard({ product, currency, onOpen
               {category}
               {product.sku ? ` · SKU ${product.sku}` : ""}
             </AppText>
-            <AppText variant="label" tone="primary">
-              {price}
-              {product.unitSymbol ? (
-                <AppText variant="caption" tone="muted">
-                  {` / ${product.unitSymbol}`}
+            <View style={styles.priceRow}>
+              <AppText variant="label" tone="primary">
+                {price}
+                {product.unitSymbol ? (
+                  <AppText variant="caption" tone="muted">
+                    {` / ${product.unitSymbol}`}
+                  </AppText>
+                ) : null}
+              </AppText>
+              {stock && (
+                <AppText variant="caption" numberOfLines={1} tone="secondary" style={[styles.stock, !inStock && { color: colors.danger }]}>
+                  {stock}
                 </AppText>
-              ) : null}
-            </AppText>
+              )}
+            </View>
           </View>
         </PressableScale>
       </View>
@@ -90,6 +101,16 @@ const styles = StyleSheet.create({
   text: {
     flex: 1,
     gap: Spacing.xxs,
+  },
+  priceRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: Spacing.sm,
+  },
+  stock: {
+    flexShrink: 1,
+    textAlign: "right",
   },
   more: {
     width: 44,

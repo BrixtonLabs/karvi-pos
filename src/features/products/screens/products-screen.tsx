@@ -35,6 +35,7 @@ export function ProductsScreen() {
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();
   const currency = useAppStore((state) => state.activeBusiness?.currency ?? "NPR");
+  const stockTrackingEnabled = useAppStore((state) => state.activeBusiness?.stockTrackingEnabled ?? false);
   const { active: categories } = useCategories();
   const counts = useProductCounts();
   const { setArchived } = useProductActions();
@@ -102,9 +103,9 @@ export function ProductsScreen() {
 
   const renderItem = useCallback(
     ({ item }: { item: ProductWithRelations }) => (
-      <ProductCard product={item} currency={currency} onOpen={openProduct} onMore={showActions} />
+      <ProductCard product={item} currency={currency} showStock={stockTrackingEnabled} onOpen={openProduct} onMore={showActions} />
     ),
-    [currency, openProduct, showActions],
+    [currency, stockTrackingEnabled, openProduct, showActions],
   );
 
   const activeCount = counts?.active ?? 0;

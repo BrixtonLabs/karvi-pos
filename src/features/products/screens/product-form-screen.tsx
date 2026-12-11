@@ -6,14 +6,15 @@ import CircleAlert from "lucide-react-native/icons/circle-exclamation-point";
 import Coins from "lucide-react-native/icons/coins";
 import FileText from "lucide-react-native/icons/file-text";
 import Hash from "lucide-react-native/icons/hash";
+import Layers from "lucide-react-native/icons/layers";
 import Package from "lucide-react-native/icons/package";
 import Tag from "lucide-react-native/icons/tag";
 import { useMemo } from "react";
-import { Controller, FormProvider, useForm } from "react-hook-form";
+import { Controller, FormProvider, useForm, useWatch } from "react-hook-form";
 import { StyleSheet, View } from "react-native";
 
 import { LoadingSpinner } from "@/components/feedback/loading-spinner";
-import { EditSection, EditSheet, FormSwitchRow as BaseSwitchRow, FormTextField as BaseTextField } from "@/components/form";
+import { EditSection, EditSheet, FormSwitchRow as BaseSwitchRow, FormTextField as BaseTextField, ReadOnlyField } from "@/components/form";
 import { Card, EmptyState } from "@/components/ui";
 import { Spacing } from "@/constants/spacing";
 import type { Business } from "@/domain/business";
@@ -42,6 +43,7 @@ import {
   type ProductFormValues,
 } from "../schemas/product.schema";
 import { ProductValidationError } from "../services/product.service";
+import { stockLabel } from "../utils/product-formatters";
 
 const FormTextField = BaseTextField<ProductFormInput>;
 const FormSwitchRow = BaseSwitchRow<ProductFormInput>;
@@ -118,6 +120,10 @@ function ProductForm({ business, product, initialCategoryId = null }: ProductFor
     product?.unitId && !unitsLoading && !units.some((unit) => unit.id === product.unitId)
       ? { id: product.unitId, name: product.unitName ?? "Unit" }
       : null;
+
+  const [trackStock, unitId] = useWatch({ control, name: ["trackStock", "unitId"] });
+  const showStock = business.stockTrackingEnabled && trackStock;
+  const unitSymbol = units.find((unit) => unit.id === unitId)?.symbol ?? (unitId === product?.unitId ? (product?.unitSymbol ?? undefined) : undefined);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/products"));
 
@@ -244,11 +250,26 @@ function ProductForm({ business, product, initialCategoryId = null }: ProductFor
               title="Track stock"
               description={
                 business.stockTrackingEnabled
-                  ? "Count this product's quantity once inventory is available."
+                  ? "Keep a stock quantity for this product."
                   : "Stock tracking is off for your business. You can still turn it on for this product."
               }
             />
           </Card>
+          {showStock &&
+            (product ? (
+              <ReadOnlyField label="Stock on hand" icon={Layers} value={stockLabel(product)} />
+            ) : (
+              <FormTextField
+                name="openingStock"
+                label="Opening stock"
+                icon={Layers}
+                suffix={unitSymbol}
+                placeholder="0"
+                keyboardType="decimal-pad"
+                inputMode="decimal"
+                hint="Optional. How much you have right now."
+              />
+            ))}
         </EditSection>
 
         <EditSection title="Identification" description="Optional. Must be unique in this business.">

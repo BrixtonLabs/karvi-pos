@@ -83,6 +83,57 @@ describe("product service", () => {
     });
   });
 
+  describe("stock quantity", () => {
+    it.each([
+      ["12", 12000],
+      ["2.5", 2500],
+      ["0.125", 125],
+      ["", 0],
+    ])("stores an opening stock of %p as %p thousandths", async (openingStock, expected) => {
+      const product = await addProduct(db, shop.id, input({ trackStock: true, openingStock }));
+
+      expect(product.stockQuantity).toBe(expected);
+      expect((await getProductById(db, product.id))?.stockQuantity).toBe(expected);
+      expect((await listProducts(db, shop.id, {})).items[0].stockQuantity).toBe(expected);
+    });
+
+    it("ignores the opening stock when the product does not track stock", async () => {
+      const product = await addProduct(db, shop.id, input({ trackStock: false, openingStock: "40" }));
+
+      expect(product).toMatchObject({ trackStock: false, stockQuantity: 0 });
+    });
+
+    it.each(["-1", "1.2345", "ten", "1,000"])("rejects an opening stock of %p without writing", async (openingStock) => {
+      await expect(addProduct(db, shop.id, input({ trackStock: true, openingStock }))).rejects.toThrow();
+      expect(await countProducts(db, shop.id)).toEqual({ active: 0, archived: 0 });
+    });
+
+    it("keeps the stock quantity when a product is edited, archived or restored", async () => {
+      const created = await addProduct(db, shop.id, input({ trackStock: true, openingStock: "8" }));
+
+      const edited = await editProduct(db, shop.id, created.id, {
+        ...toProductFormInput(created, "NPR"),
+        name: "Coke",
+        openingStock: "99",
+      });
+      expect(edited).toMatchObject({ name: "Coke", stockQuantity: 8000 });
+
+      const untracked = await editProduct(db, shop.id, created.id, { ...toProductFormInput(edited, "NPR"), trackStock: false });
+      expect(untracked).toMatchObject({ trackStock: false, stockQuantity: 8000 });
+
+      await setProductArchived(db, shop.id, created.id, true);
+      expect(await setProductArchived(db, shop.id, created.id, false)).toMatchObject({ stockQuantity: 8000 });
+    });
+
+    it("keeps each business's stock separate", async () => {
+      await addProduct(db, shop.id, input({ trackStock: true, openingStock: "5" }));
+      const other = await addProduct(db, cafe.id, input({ trackStock: true, openingStock: "70" }));
+
+      expect((await listProducts(db, shop.id, {})).items.map((p) => p.stockQuantity)).toEqual([5000]);
+      expect((await getProduct(db, cafe.id, other.id)).stockQuantity).toBe(70000);
+    });
+  });
+
   it("creates a product with all fields", async () => {
     const drinks = await createCategory(db, { businessId: shop.id, name: "Drinks" });
     const product = await addProduct(

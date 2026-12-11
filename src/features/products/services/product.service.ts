@@ -20,7 +20,7 @@ import type { Product, ProductCounts, ProductQuery, ProductWithRelations } from 
 
 import { productFormSchema, type ProductFormInput, type ProductFormValues } from "../schemas/product.schema";
 
-export type ProductField = "sku" | "barcode" | "categoryId" | "unitId";
+export type ProductField = "sku" | "barcode" | "categoryId" | "unitId" | "openingStock";
 
 export class ProductValidationError extends Error {
   constructor(
@@ -152,7 +152,11 @@ export async function addProduct(db: Database, businessId: string, input: Produc
     await assertCategoryAssignable(tx, businessId, values.categoryId);
     await assertUnitAssignable(tx, values.unitId);
     await assertIdentifiersAvailable(tx, businessId, values);
-    const created = await createProduct(tx, { businessId, ...toChanges(values) }).catch(translateConstraintError);
+    const created = await createProduct(tx, {
+      businessId,
+      ...toChanges(values),
+      stockQuantity: values.trackStock ? values.openingStock : 0,
+    }).catch(translateConstraintError);
     return getOwnedProduct(tx, businessId, created.id);
   });
 }

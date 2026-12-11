@@ -3,7 +3,6 @@ import Archive from "lucide-react-native/icons/archive";
 import ArchiveRestore from "lucide-react-native/icons/archive-arrow-up";
 import ChevronLeft from "lucide-react-native/icons/chevron-left";
 import CircleAlert from "lucide-react-native/icons/circle-exclamation-point";
-import Info from "lucide-react-native/icons/info";
 import Pencil from "lucide-react-native/icons/pencil";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import { Fragment, useState } from "react";
@@ -23,7 +22,7 @@ import { ProductThumbnail } from "../components/product-thumbnail";
 import { useProduct } from "../hooks/use-product";
 import { useProductActions } from "../hooks/use-products";
 import { ProductInUseError, ProductValidationError } from "../services/product.service";
-import { categoryLabel, formatDateTime, unitLabel } from "../utils/product-formatters";
+import { categoryLabel, formatDateTime, showsStock, stockLabel, unitLabel } from "../utils/product-formatters";
 
 function messageOf(error: unknown) {
   return error instanceof Error ? error.message : String(error);
@@ -60,7 +59,8 @@ function ProductDetails({ product, onBack }: { product: ProductWithRelations; on
   const router = useRouter();
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();
-  const currency = useAppStore((state) => state.activeBusiness?.currency ?? "NPR");
+  const business = useAppStore((state) => state.activeBusiness);
+  const currency = business?.currency ?? "NPR";
   const { setArchived, remove } = useProductActions();
   const [busy, setBusy] = useState<"archive" | "delete" | null>(null);
 
@@ -117,6 +117,7 @@ function ProductDetails({ product, onBack }: { product: ProductWithRelations; on
     ["Cost price", product.costPrice > 0 ? formatMoney(product.costPrice, currency) : "Not set"],
     ["Selling price", formatMoney(product.sellingPrice, currency)],
     ["Stock tracking", product.trackStock ? "On" : "Off"],
+    ...(showsStock(business, product) ? [["Stock on hand", stockLabel(product)] satisfies [string, string]] : []),
     ["Created", formatDateTime(product.createdAt)],
     ["Last updated", formatDateTime(product.updatedAt)],
   ];
@@ -176,15 +177,6 @@ function ProductDetails({ product, onBack }: { product: ProductWithRelations; on
             </Fragment>
           ))}
         </Card>
-
-        {product.trackStock && (
-          <View style={[styles.note, { backgroundColor: colors.accent }]}>
-            <Info size={18} color={colors.primary} />
-            <AppText variant="caption" tone="secondary" style={styles.noteText}>
-              Stock levels will show here once inventory management is added in a later update.
-            </AppText>
-          </View>
-        )}
       </ScrollView>
 
       <View
@@ -279,15 +271,6 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: StyleSheet.hairlineWidth,
-  },
-  note: {
-    flexDirection: "row",
-    gap: Spacing.sm,
-    padding: Spacing.md,
-    borderRadius: Radius.md,
-  },
-  noteText: {
-    flex: 1,
   },
   footer: {
     paddingHorizontal: Spacing.xl,

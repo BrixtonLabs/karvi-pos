@@ -1,5 +1,5 @@
 import { initializeDatabase } from "@/database/initialize";
-import { runMigrations } from "@/database/migrations";
+import { LATEST_DATABASE_VERSION, runMigrations } from "@/database/migrations";
 import { initialSchema } from "@/database/migrations/001_initial_schema";
 import { categoryTemplates } from "@/database/migrations/002_category_templates";
 import { owners } from "@/database/migrations/003_owners";
@@ -29,8 +29,8 @@ describe("migration 004: products", () => {
 
   afterEach(() => db.close());
 
-  it("upgrades to version 4 and keeps existing data", async () => {
-    expect(await getMetadata(db, METADATA_KEYS.databaseVersion)).toBe("4");
+  it("upgrades to at least version 4 and keeps existing data", async () => {
+    expect(Number(await getMetadata(db, METADATA_KEYS.databaseVersion))).toBeGreaterThanOrEqual(4);
     expect((await getBusinessById(db, "biz-1"))?.name).toBe("Sharma Store");
     expect((await getCategoriesByBusiness(db, "biz-1")).map((c) => c.name)).toEqual(["Gift Cards"]);
     const count = await db.getFirst<{ n: number }>("SELECT COUNT(*) AS n FROM products");
@@ -38,7 +38,7 @@ describe("migration 004: products", () => {
   });
 
   it("is not applied twice", async () => {
-    await expect(initializeDatabase(db)).resolves.toMatchObject({ databaseVersion: 4 });
+    await expect(initializeDatabase(db)).resolves.toMatchObject({ databaseVersion: LATEST_DATABASE_VERSION });
   });
 
   it("rejects negative prices", async () => {

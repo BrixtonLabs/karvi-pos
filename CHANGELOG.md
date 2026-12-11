@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Owner records linked to businesses, prepared for one owner with several businesses.
 - Business profile and personal info editing from the More tab.
 - Product management: list, search by name, SKU or barcode, filter by status and category, add, edit, view details, archive, restore and delete archived products.
+- Stock quantities per product: set an opening stock when adding a product, and see the stock on hand on the product list and the product details screen. Stock only shows when stock tracking is on for the business and the product. Existing products start at zero.
 - Prices stored as whole minor units (for example paisa) to avoid rounding errors.
 - Product options in a bottom sheet.
 - Light, dark and system themes, remembered between launches.

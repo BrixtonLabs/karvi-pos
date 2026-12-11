@@ -27,6 +27,7 @@ function toProduct(row: ProductRow): Product {
     sellingPrice: row.selling_price,
     imageUri: row.image_uri,
     trackStock: fromSqlBoolean(row.track_stock),
+    stockQuantity: row.stock_quantity,
     isActive: fromSqlBoolean(row.is_active),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -64,8 +65,8 @@ export async function createProduct(db: SqlExecutor, input: NewProduct): Promise
   await db.run(
     `INSERT INTO products (
        id, business_id, category_id, unit_id, name, sku, barcode, description,
-       cost_price, selling_price, image_uri, track_stock, is_active, created_at, updated_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+       cost_price, selling_price, image_uri, track_stock, stock_quantity, is_active, created_at, updated_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
     [
       id,
       input.businessId,
@@ -79,6 +80,7 @@ export async function createProduct(db: SqlExecutor, input: NewProduct): Promise
       input.sellingPrice,
       emptyToNull(input.imageUri),
       toSqlBoolean(input.trackStock),
+      input.stockQuantity ?? 0,
       timestamp,
       timestamp,
     ],

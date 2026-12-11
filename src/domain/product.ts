@@ -17,6 +17,7 @@ export type Product = {
   sellingPrice: number;
   imageUri: string | null;
   trackStock: boolean;
+  stockQuantity: number;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -41,9 +42,10 @@ export type NewProduct = {
   sellingPrice: number;
   imageUri: string | null;
   trackStock: boolean;
+  stockQuantity?: number;
 };
 
-export type ProductUpdate = Partial<Omit<NewProduct, "businessId">>;
+export type ProductUpdate = Partial<Omit<NewProduct, "businessId" | "stockQuantity">>;
 
 export type ProductStatus = "active" | "archived";
 
