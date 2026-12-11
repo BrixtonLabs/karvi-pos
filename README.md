@@ -38,7 +38,7 @@ It is designed for small shops such as grocery and general stores, pharmacies, c
 - **Stock quantities**: set an opening stock when adding a product and see the stock on hand on the product list and details, for businesses with stock tracking turned on.
 - **Stock adjustments**: add or remove stock with a reason such as received, damaged, expired, lost or correction, and see the full history of changes on each product.
 - **Low stock alerts**: set a low stock level per product, filter the product list to what is running low, see the count on Home and get a notification on your device when a product reaches its level.
-- **Sales**: build a cart, set quantities and complete a sale. Give a discount on a product or on the whole sale, as an amount or a percentage. Tax is added at your business rate when tax is turned on. Record whether the customer paid by cash, eSewa, Khalti or bank transfer, and to which bank. Stock goes down automatically and recent sales show on the Sales tab and Home.
+- **Sales**: build a cart, set quantities and complete a sale. Give a discount on a product or on the whole sale, as an amount or a percentage. Tax is added at your business rate when tax is turned on. Record whether the customer paid by cash, eSewa, Khalti or bank transfer, and to which bank, or split the bill between them. Stock goes down automatically and recent sales show on the Sales tab and Home.
 - **Themes**: light, dark or follow the system.
 
 ### In Development

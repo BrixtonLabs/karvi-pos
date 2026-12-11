@@ -11,7 +11,7 @@ On every launch the app:
 
 ## Tables
 
-The schema below is the result of migrations 1 to 12.
+The schema below is the result of migrations 1 to 13.
 
 ```
 owners ──< businesses ──< categories >── category_templates
@@ -23,9 +23,11 @@ owners ──< businesses ──< categories >── category_templates
                 │
                 ├────< sales ──< sale_items >── products
                 │        │
-                ├────< banks (optional for a sale)
-                │        │
-                └────< balance_adjustments (bank optional)
+                │        └──< sale_payments >── banks (optional)
+                │
+                ├────< banks
+                │
+                └────< balance_adjustments >── banks (optional)
 ```
 
 ### `app_metadata`
@@ -161,10 +163,23 @@ Business-owned. One row per completed sale. Rows are never edited or deleted.
 | `tax_rate` | INTEGER | The tax rate used for this sale, in hundredths of a percent, so 13% is 1300. 0 when no tax was charged. Copied from the business when the sale is made. |
 | `tax_amount` | INTEGER | Tax in minor units, worked out on `subtotal` minus `discount_amount` and rounded to the nearest minor unit. |
 | `total` | INTEGER | Amount to pay, in minor units: `subtotal` minus `discount_amount` plus `tax_amount`. |
-| `payment_method` | TEXT | How the customer paid: `cash`, `wallet` or `bank_transfer`. Sales made before migration 11 are `cash`. |
+| `created_at` | TEXT | When the sale was completed. |
+
+How the sale was paid is in `sale_payments`.
+
+### `sale_payments`
+
+How a sale was paid. One row per payment method used, so a bill can be split, for example 3,000 by eSewa and 2,000 in cash. The amounts of a sale's rows add up to its `total`. Rows are never edited or deleted.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | TEXT | Primary key, UUID. |
+| `sale_id` | TEXT | References `sales(id)`, `ON DELETE RESTRICT`. |
+| `method` | TEXT | `cash`, `wallet` or `bank_transfer`. |
 | `wallet` | TEXT | `esewa` or `khalti`. Set only, and always, for `wallet`. |
 | `bank_id` | TEXT | References `banks(id)`, `ON DELETE RESTRICT`. Set only, and always, for `bank_transfer`. |
-| `created_at` | TEXT | When the sale was completed. |
+| `amount` | INTEGER | Minor units. Not negative. |
+| `position` | INTEGER | Order of the payment in the sale. |
 
 ### `sale_items`
 
@@ -243,7 +258,8 @@ Every business-owned table has a `business_id` column. Repositories filter every
 | `stock_movements` | `stock_movements_sale_idx (sale_id)` | The stock changes of a sale. |
 | `sales` | `sales_business_number_idx (business_id, sale_number)` unique | One sale number per business. |
 | `sales` | `sales_business_created_idx (business_id, created_at)` | Recent sales and totals for a day. |
-| `sales` | `sales_business_payment_idx (business_id, payment_method, wallet, bank_id)` | Totals by payment method, wallet and bank. |
+| `sale_payments` | `sale_payments_sale_idx (sale_id, position)` | The payments of a sale, in order. |
+| `sale_payments` | `sale_payments_bank_idx (bank_id)` | Payments into a bank. |
 | `sale_items` | `sale_items_sale_idx (sale_id, position)` | The lines of a sale, in order. |
 | `sale_items` | `sale_items_product_idx (product_id)` | Sales of a product. |
 | `banks` | `banks_business_account_idx` unique `(business_id, name COLLATE NOCASE, COALESCE(account_number, ''))` | One account per bank and account number. |
@@ -280,6 +296,7 @@ Migrations live in `src/database/migrations/`:
 | 10 | `010_sale_tax.ts` | Adds `sales.tax_rate` and `sales.tax_amount`. Existing sales have no tax. |
 | 11 | `011_sale_payments.ts` | Adds `banks`, `balance_adjustments`, `sales.payment_method`, `sales.wallet` and `sales.bank_id`. Existing sales are recorded as cash. |
 | 12 | `012_payment_wallets.ts` | Repairs databases that ran an earlier development version of migration 11, which had an `online` method instead of wallets: rebuilds `sales` and `balance_adjustments`, turns `online` into eSewa and lets two accounts share a bank name. Does nothing on other databases. |
+| 13 | `013_sale_payment_splits.ts` | Adds `sale_payments` so one sale can be paid in several ways. Each existing sale gets one payment for its whole total, and `sales` is rebuilt without `payment_method`, `wallet` and `bank_id`. |
 
 How they run (`migrations/index.ts`):
 
