@@ -38,19 +38,19 @@ It is designed for small shops such as grocery and general stores, pharmacies, c
 - **Stock quantities**: set an opening stock when adding a product and see the stock on hand on the product list and details, for businesses with stock tracking turned on.
 - **Stock adjustments**: add or remove stock with a reason such as received, damaged, expired, lost or correction, and see the full history of changes on each product.
 - **Low stock alerts**: set a low stock level per product, filter the product list to what is running low, see the count on Home and get a notification on your device when a product reaches its level.
-- **Sales**: build a cart, set quantities and complete a sale. Give a discount on a product or on the whole sale, as an amount or a percentage. Tax is added at your business rate when tax is turned on. Record whether the customer paid by cash, eSewa, Khalti or bank transfer, and to which bank, or split the bill between them. Stock goes down automatically and recent sales show on the Sales tab and Home.
+- **Sales**: build a cart, set quantities and complete a sale. Give a discount on a product or on the whole sale, as an amount or a percentage. Tax is added at your business rate when tax is turned on. Record whether the customer paid by cash, eSewa, Khalti or bank transfer, and to which bank, or split the bill between them. Stock goes down automatically and recent sales show on the Sales tab and Home. Search the full sales history by sale number, product or date, share a sale's receipt again, and return some or all of its items with the refund and stock recorded.
 - **Themes**: light, dark or follow the system.
 
 ### In Development
 
 - Product photos (stored by the database; the photo picker is not built yet).
 - **Cash and bank**: see how much was sold through cash, eSewa, Khalti and each bank. Add any number of banks from a list of Nepali banks, set opening balances, and adjust the balances with a note.
-- Sales: receipts, full history and returns are not built yet.
+- Sales: printed receipts are not built yet.
 - Customers tab and the profit figures on Home: their layouts exist, but they do not show real data yet.
 
 ### Planned
 
-- Point of sale: cart, tax, payments, receipts and returns.
+- Point of sale: printed receipts.
 - Customers and credit (Udharo).
 - Expenses, suppliers and reports.
 - Backup, accounts and cloud sync.

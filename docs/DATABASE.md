@@ -11,7 +11,7 @@ On every launch the app:
 
 ## Tables
 
-The schema below is the result of migrations 1 to 13.
+The schema below is the result of migrations 1 to 14.
 
 ```
 owners ──< businesses ──< categories >── category_templates
@@ -23,7 +23,11 @@ owners ──< businesses ──< categories >── category_templates
                 │
                 ├────< sales ──< sale_items >── products
                 │        │
-                │        └──< sale_payments >── banks (optional)
+                │        ├──< sale_payments >── banks (optional)
+                │        │
+                │        └──< sale_returns ──< sale_return_items >── sale_items
+                │                 │
+                │                 └── banks (optional)
                 │
                 ├────< banks
                 │
@@ -139,11 +143,12 @@ Business-owned. One row for every change to a product's stock, so the rows for a
 | `id` | TEXT | Primary key. UUID, except rows created by migration 6, which use a random 32-character hex string. |
 | `business_id` | TEXT | References `businesses(id)`, `ON DELETE RESTRICT`. |
 | `product_id` | TEXT | References `products(id)`, `ON DELETE RESTRICT`. |
-| `reason` | TEXT | `opening`, `received`, `damaged`, `expired`, `lost`, `correction` or `sale`. Never blank. |
+| `reason` | TEXT | `opening`, `received`, `damaged`, `expired`, `lost`, `correction`, `sale` or `return`. Never blank. |
 | `quantity_change` | INTEGER | Thousandths of the product's unit. Positive adds stock, negative removes it. Never zero. |
 | `quantity_after` | INTEGER | The product's stock right after this change. |
 | `note` | TEXT | Optional. |
-| `sale_id` | TEXT | References `sales(id)`, `ON DELETE RESTRICT`. Set on `sale` movements, empty otherwise. |
+| `sale_id` | TEXT | References `sales(id)`, `ON DELETE RESTRICT`. Set on `sale` and `return` movements, empty otherwise. |
+| `sale_return_id` | TEXT | References `sale_returns(id)`, `ON DELETE RESTRICT`. Set on `return` movements, empty otherwise. |
 | `created_at` | TEXT | |
 
 ### `sales`
@@ -201,6 +206,38 @@ The lines of a sale. They belong to the business through `sale_id`. Each line co
 | `line_total` | INTEGER | `unit_price` times `quantity`, rounded to the nearest minor unit, minus `discount_amount`. |
 | `position` | INTEGER | Order of the line in the sale. |
 
+### `sale_returns`
+
+Business-owned. Items a customer brought back from a sale, and the money given back. Returns are never edited or deleted, and the sale they belong to is never changed.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | TEXT | Primary key, UUID. |
+| `business_id` | TEXT | References `businesses(id)`, `ON DELETE RESTRICT`. |
+| `sale_id` | TEXT | References `sales(id)`, `ON DELETE RESTRICT`. |
+| `return_number` | INTEGER | Starts at 1 for each business. Unique per business. |
+| `item_count` | INTEGER | Number of lines returned. Above 0. |
+| `refund_amount` | INTEGER | Money given back, in minor units. The refunds of a sale never add up to more than its `total`. |
+| `refund_method` | TEXT | How it was given back: `cash`, `wallet` or `bank_transfer`. |
+| `wallet` | TEXT | `esewa` or `khalti`. Set only, and always, for `wallet`. |
+| `bank_id` | TEXT | References `banks(id)`, `ON DELETE RESTRICT`. Set only, and always, for `bank_transfer`. |
+| `note` | TEXT | Optional reason for the return. |
+| `created_at` | TEXT | When the return was made. |
+
+### `sale_return_items`
+
+The lines of a return. The quantities returned from a sale line never add up to more than was sold.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | TEXT | Primary key, UUID. |
+| `return_id` | TEXT | References `sale_returns(id)`, `ON DELETE RESTRICT`. |
+| `sale_item_id` | TEXT | References `sale_items(id)`, `ON DELETE RESTRICT`. The product name and unit come from this line. |
+| `product_id` | TEXT | References `products(id)`, `ON DELETE RESTRICT`. |
+| `quantity` | INTEGER | Thousandths, like `sale_items.quantity`. Above 0. |
+| `amount` | INTEGER | This line's part of the refund, in minor units. |
+| `position` | INTEGER | Order of the line in the return. |
+
 ### `banks`
 
 Business-owned. The bank accounts customers transfer money to. Banks are archived, never deleted, so old sales keep theirs.
@@ -216,7 +253,7 @@ Business-owned. The bank accounts customers transfer money to. Banks are archive
 
 ### `balance_adjustments`
 
-Business-owned. Opening balances, and money added to or taken out of the cash, a wallet or a bank balance by hand. Adjustments are never edited or deleted; an opening balance is replaced when it is set again. A balance is the sum of the sales paid that way plus these rows; it is not stored.
+Business-owned. Opening balances, and money added to or taken out of the cash, a wallet or a bank balance by hand. Adjustments are never edited or deleted; an opening balance is replaced when it is set again. A balance is the sum of the sales paid that way, minus the refunds given that way, plus these rows; it is not stored.
 
 | Column | Type | Notes |
 | --- | --- | --- |
@@ -256,12 +293,18 @@ Every business-owned table has a `business_id` column. Repositories filter every
 | `stock_movements` | `stock_movements_product_idx (product_id, created_at)` | A product's history, newest first. |
 | `stock_movements` | `stock_movements_business_idx (business_id, created_at)` | A business's stock changes over time. |
 | `stock_movements` | `stock_movements_sale_idx (sale_id)` | The stock changes of a sale. |
+| `stock_movements` | `stock_movements_sale_return_idx (sale_return_id)` | The stock changes of a return. |
 | `sales` | `sales_business_number_idx (business_id, sale_number)` unique | One sale number per business. |
 | `sales` | `sales_business_created_idx (business_id, created_at)` | Recent sales and totals for a day. |
 | `sale_payments` | `sale_payments_sale_idx (sale_id, position)` | The payments of a sale, in order. |
 | `sale_payments` | `sale_payments_bank_idx (bank_id)` | Payments into a bank. |
 | `sale_items` | `sale_items_sale_idx (sale_id, position)` | The lines of a sale, in order. |
 | `sale_items` | `sale_items_product_idx (product_id)` | Sales of a product. |
+| `sale_returns` | `sale_returns_business_number_idx (business_id, return_number)` | Unique. Return numbers per business. |
+| `sale_returns` | `sale_returns_sale_idx (sale_id, created_at)` | The returns of a sale. |
+| `sale_returns` | `sale_returns_business_created_idx (business_id, created_at)` | Refunds over time. |
+| `sale_return_items` | `sale_return_items_return_idx (return_id, position)` | The lines of a return, in order. |
+| `sale_return_items` | `sale_return_items_sale_item_idx (sale_item_id)` | How much of a sale line was returned. |
 | `banks` | `banks_business_account_idx` unique `(business_id, name COLLATE NOCASE, COALESCE(account_number, ''))` | One account per bank and account number. |
 | `balance_adjustments` | `balance_adjustments_business_idx (business_id, created_at)` | Recent adjustments. |
 | `balance_adjustments` | `balance_adjustments_opening_idx` unique `(business_id, method, wallet, bank_id)` where `kind = 'opening'` | One opening balance per account. |
@@ -271,9 +314,10 @@ Every business-owned table has a `business_id` column. Repositories filter every
 - Foreign keys are enforced on every connection.
 - `CHECK` constraints keep booleans to 0 or 1, prices non-negative, tax rates within 0 to 100 and SKUs and barcodes non-blank.
 - `stock_quantity` has no `CHECK` constraint. The services only accept an opening stock of zero or more and refuse an adjustment or a sale that would take stock below zero.
-- `stock_movements.reason` has no list of allowed values in the schema. The stock service accepts every reason above except `sale`, which only the sale service writes.
+- `stock_movements.reason` has no list of allowed values in the schema. The stock service accepts every reason above except `sale` and `return`, which only the sale and return services write.
 - Stock is never written directly. The stock service and the sale service update `products.stock_quantity` and insert the matching `stock_movements` row in one transaction.
-- A sale, its lines and its stock changes are written in one transaction. If any line fails, nothing is saved.
+- A sale, its lines and its stock changes are written in one transaction. If any line fails, nothing is saved. The same goes for a return.
+- Sales are never edited or deleted. A return is recorded in `sale_returns` instead.
 - Services validate with Zod before writing, and translate constraint errors into readable messages.
 - Multi-step writes run inside a transaction.
 - Before deleting a product, the service counts rows in any table with a foreign key to `products` and refuses if any exist. This keeps working as new tables are added. A product with stock history or sales can therefore be archived but not deleted.
@@ -297,6 +341,7 @@ Migrations live in `src/database/migrations/`:
 | 11 | `011_sale_payments.ts` | Adds `banks`, `balance_adjustments`, `sales.payment_method`, `sales.wallet` and `sales.bank_id`. Existing sales are recorded as cash. |
 | 12 | `012_payment_wallets.ts` | Repairs databases that ran an earlier development version of migration 11, which had an `online` method instead of wallets: rebuilds `sales` and `balance_adjustments`, turns `online` into eSewa and lets two accounts share a bank name. Does nothing on other databases. |
 | 13 | `013_sale_payment_splits.ts` | Adds `sale_payments` so one sale can be paid in several ways. Each existing sale gets one payment for its whole total, and `sales` is rebuilt without `payment_method`, `wallet` and `bank_id`. |
+| 14 | `014_sale_returns.ts` | Adds `sale_returns`, `sale_return_items` and `stock_movements.sale_return_id`. Existing data is unchanged. |
 
 How they run (`migrations/index.ts`):
 
