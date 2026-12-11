@@ -108,6 +108,16 @@ Money is handled as integer minor units (for example paisa for NPR) using `src/l
 
 The cart lives in a Zustand store (`src/stores/cart-store.ts`) and is kept in memory only, so it survives moving between screens but not closing the app. It holds product ids and quantities; prices shown in the cart are refreshed from the database when the sale screen opens. Completing a sale goes through `completeSale` in `src/features/sales/services/sale.service.ts`, which reads each product again inside one transaction, prices the lines with `lineTotal` from `src/lib/money.ts`, saves the sale and its lines, reduces stock and writes a `sale` stock movement for each tracked product. It refuses to sell more than is in stock, so stock never goes below zero. The sale screen only lists products that are in stock and caps each quantity at the stock on hand, but the service check is the one that counts.
 
+### Themes
+
+A theme is two independent choices: a color theme (Orange, Green or Blue) and an appearance (Light, Dark or System). All palettes live in `Themes` in `src/constants/colors.ts`, one light and one dark set per color theme, with the same keys. `ThemeProvider` holds both choices and components read the current palette through `useThemeColors`, so a change re-renders the app without a restart. Components never use fixed colors for anything that depends on the theme.
+
+Both choices are saved on the device with `src/lib/theme-storage.ts` (the SQLite key-value store, or `localStorage` on web) and read synchronously when the app starts, so the saved theme is applied on the first frame. A missing or unknown value falls back to Orange and System.
+
+To add a color theme, add its light and dark palettes to `Themes` and its name to `COLOR_THEMES` and `COLOR_THEME_LABELS`. The settings screen and the palette tests pick it up from there.
+
+The launch screen, the brand mark, the onboarding illustrations, the app icon and the notification color are part of the brand and stay orange.
+
 ### Notifications
 
 Karvi has no server, so notifications are local: the app creates them on the device with `expo-notifications`, wrapped by `src/lib/notifications.ts` (a no-op on web). The stock service reports when an adjustment removes stock and leaves a product at or below its low stock level, and the product store then shows a low stock notification if the business has stock tracking and low stock alerts on and the device allows notifications. Because stock only changes inside the app, these appear while the app is in use. Tapping one opens the product through the `url` in the notification data, handled in the root layout.

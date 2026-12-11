@@ -39,7 +39,7 @@ It is designed for small shops such as grocery and general stores, pharmacies, c
 - **Stock adjustments**: add or remove stock with a reason such as received, damaged, expired, lost or correction, and see the full history of changes on each product.
 - **Low stock alerts**: set a low stock level per product, filter the product list to what is running low, see the count on Home and get a notification on your device when a product reaches its level.
 - **Sales**: build a cart, set quantities and complete a sale. Stock goes down automatically and recent sales show on the Sales tab and Home.
-- **Themes**: light, dark or follow the system.
+- **Themes**: Orange, Green or Blue, each in light or dark, or following the system.
 
 ### In Development
 
