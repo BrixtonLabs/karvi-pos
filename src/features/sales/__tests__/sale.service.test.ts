@@ -320,7 +320,7 @@ describe("sale service", () => {
       });
       await completeSale(db, shop.id, [{ productId: coke.id, quantity: 1000 }]);
 
-      expect(await summarizeSales(db, shop.id, dayRange())).toEqual({ count: 2, total: 16500, discount: 1500, tax: 0 });
+      expect(await summarizeSales(db, shop.id, dayRange())).toEqual({ count: 2, total: 16500, discount: 1500, tax: 0, returns: 0, refunded: 0 });
     });
 
     it("still reduces stock by the full quantity", async () => {
@@ -417,7 +417,7 @@ describe("sale service", () => {
       await completeSale(db, shop.id, [{ productId: coke.id, quantity: 2000 }]);
       await completeSale(db, shop.id, [{ productId: coke.id, quantity: 1000 }]);
 
-      expect(await summarizeSales(db, shop.id, dayRange())).toEqual({ count: 2, total: 20340, discount: 0, tax: 2340 });
+      expect(await summarizeSales(db, shop.id, dayRange())).toEqual({ count: 2, total: 20340, discount: 0, tax: 2340, returns: 0, refunded: 0 });
     });
   });
 
@@ -494,9 +494,9 @@ describe("sale service", () => {
       const today = dayRange();
       const tomorrow = dayRange(new Date(Date.now() + 24 * 60 * 60 * 1000));
 
-      expect(await summarizeSales(db, shop.id, today)).toEqual({ count: 2, total: 18000, discount: 0, tax: 0 });
-      expect(await summarizeSales(db, shop.id, tomorrow)).toEqual({ count: 0, total: 0, discount: 0, tax: 0 });
-      expect(await summarizeSales(db, cafe.id, today)).toEqual({ count: 0, total: 0, discount: 0, tax: 0 });
+      expect(await summarizeSales(db, shop.id, today)).toEqual({ count: 2, total: 18000, discount: 0, tax: 0, returns: 0, refunded: 0 });
+      expect(await summarizeSales(db, shop.id, tomorrow)).toEqual({ count: 0, total: 0, discount: 0, tax: 0, returns: 0, refunded: 0 });
+      expect(await summarizeSales(db, cafe.id, today)).toEqual({ count: 0, total: 0, discount: 0, tax: 0, returns: 0, refunded: 0 });
     });
   });
 
