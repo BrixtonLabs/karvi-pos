@@ -1,7 +1,8 @@
 import { isDiscountType, type Discount } from "@/lib/discount";
+import { isPaymentMethod, type AccountTotal, type PaymentMethod } from "@/domain/payment";
 import type { NewSale, NewSaleItem, Sale, SaleItem, SalesSummary } from "@/domain/sale";
 
-import type { SaleItemRow, SaleRow, SqlExecutor } from "../types/database.types";
+import type { SaleItemRow, SaleWithBankRow, SqlExecutor } from "../types/database.types";
 import { newId, nowIso } from "../utils";
 
 export const DEFAULT_SALES_PAGE_SIZE = 20;
@@ -11,7 +12,13 @@ function toDiscount(type: string | null, value: number): Discount | null {
   return isDiscountType(type) && value > 0 ? { type, value } : null;
 }
 
-function toSale(row: SaleRow): Sale {
+const SALE_SELECT = "SELECT s.*, b.name AS bank_name FROM sales s LEFT JOIN banks b ON b.id = s.bank_id";
+
+export function toPaymentMethod(value: string): PaymentMethod {
+  return isPaymentMethod(value) ? value : "cash";
+}
+
+function toSale(row: SaleWithBankRow): Sale {
   return {
     id: row.id,
     businessId: row.business_id,
@@ -23,6 +30,9 @@ function toSale(row: SaleRow): Sale {
     taxRate: row.tax_rate,
     taxAmount: row.tax_amount,
     total: row.total,
+    paymentMethod: toPaymentMethod(row.payment_method),
+    bankId: row.bank_id,
+    bankName: row.bank_name,
     createdAt: row.created_at,
   };
 }
@@ -54,8 +64,8 @@ export async function getNextSaleNumber(db: SqlExecutor, businessId: string): Pr
 export async function createSale(db: SqlExecutor, input: NewSale): Promise<Sale> {
   const id = newId();
   await db.run(
-    `INSERT INTO sales (id, business_id, sale_number, item_count, subtotal, discount_type, discount_value, discount_amount, tax_rate, tax_amount, total, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO sales (id, business_id, sale_number, item_count, subtotal, discount_type, discount_value, discount_amount, tax_rate, tax_amount, total, payment_method, bank_id, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       input.businessId,
@@ -68,6 +78,8 @@ export async function createSale(db: SqlExecutor, input: NewSale): Promise<Sale>
       input.taxRate,
       input.taxAmount,
       input.total,
+      input.paymentMethod,
+      input.bankId,
       nowIso(),
     ],
   );
@@ -99,7 +111,7 @@ export async function createSaleItem(db: SqlExecutor, input: NewSaleItem): Promi
 }
 
 export async function getSaleById(db: SqlExecutor, businessId: string, id: string): Promise<Sale | null> {
-  const row = await db.getFirst<SaleRow>("SELECT * FROM sales WHERE id = ? AND business_id = ?", [id, businessId]);
+  const row = await db.getFirst<SaleWithBankRow>(`${SALE_SELECT} WHERE s.id = ? AND s.business_id = ?`, [id, businessId]);
   return row ? toSale(row) : null;
 }
 
@@ -115,8 +127,8 @@ export async function getSalesByBusiness(
 ): Promise<Sale[]> {
   const limit = Math.min(Math.max(options.limit ?? DEFAULT_SALES_PAGE_SIZE, 1), MAX_SALES_PAGE_SIZE);
   const offset = Math.max(options.offset ?? 0, 0);
-  const rows = await db.getAll<SaleRow>(
-    "SELECT * FROM sales WHERE business_id = ? ORDER BY created_at DESC, sale_number DESC LIMIT ? OFFSET ?",
+  const rows = await db.getAll<SaleWithBankRow>(
+    `${SALE_SELECT} WHERE s.business_id = ? ORDER BY s.created_at DESC, s.sale_number DESC LIMIT ? OFFSET ?`,
     [businessId, limit, offset],
   );
   return rows.map(toSale);
@@ -128,4 +140,18 @@ export async function getSalesSummary(db: SqlExecutor, businessId: string, fromI
     [businessId, fromIso, toIso],
   );
   return { count: row?.count ?? 0, total: row?.total ?? 0, discount: row?.discount ?? 0, tax: row?.tax ?? 0 };
+}
+
+export async function getSaleTotalsByAccount(
+  db: SqlExecutor,
+  businessId: string,
+  range?: { from: string; to: string },
+): Promise<AccountTotal[]> {
+  const rows = await db.getAll<{ payment_method: string; bank_id: string | null; total: number }>(
+    `SELECT payment_method, bank_id, SUM(total) AS total FROM sales
+     WHERE business_id = ?${range ? " AND created_at >= ? AND created_at < ?" : ""}
+     GROUP BY payment_method, bank_id`,
+    range ? [businessId, range.from, range.to] : [businessId],
+  );
+  return rows.map((row) => ({ method: toPaymentMethod(row.payment_method), bankId: row.bank_id, total: row.total }));
 }

@@ -1,5 +1,7 @@
 import type { Discount } from "@/lib/discount";
 
+import type { PaymentMethod } from "./payment";
+
 export const SALE_MAX_LINES = 200;
 
 export type Sale = {
@@ -13,6 +15,9 @@ export type Sale = {
   taxRate: number;
   taxAmount: number;
   total: number;
+  paymentMethod: PaymentMethod;
+  bankId: string | null;
+  bankName: string | null;
   createdAt: string;
 };
 
@@ -43,6 +48,8 @@ export type NewSale = {
   taxRate: number;
   taxAmount: number;
   total: number;
+  paymentMethod: PaymentMethod;
+  bankId: string | null;
 };
 
 export type NewSaleItem = Omit<SaleItem, "id">;

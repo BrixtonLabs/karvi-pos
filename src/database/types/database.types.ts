@@ -134,7 +134,34 @@ export type SaleRow = {
   tax_rate: number;
   tax_amount: number;
   total: number;
+  payment_method: string;
+  bank_id: string | null;
   created_at: string;
+};
+
+export type SaleWithBankRow = SaleRow & {
+  bank_name: string | null;
+};
+
+export type BankRow = {
+  id: string;
+  business_id: string;
+  name: string;
+  account_number: string | null;
+  is_active: SqlBoolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type BalanceAdjustmentRow = {
+  id: string;
+  business_id: string;
+  method: string;
+  bank_id: string | null;
+  amount: number;
+  note: string | null;
+  created_at: string;
+  bank_name: string | null;
 };
 
 export type SaleItemRow = {
