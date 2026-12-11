@@ -7,6 +7,7 @@ import type { BankFormInput } from "@/features/payments/schemas/bank.schema";
 import { addBank, editBank, listBanks, setBankArchived } from "@/features/payments/services/bank.service";
 
 import { useAppStore } from "./app-store";
+import { useBalanceStore } from "./balance-store";
 
 type BankStatus = "idle" | "loading" | "ready" | "error";
 
@@ -23,10 +24,10 @@ type BankState = {
   setArchived: (id: string, archived: boolean) => Promise<Bank>;
 };
 
-function activeBusinessId(): string {
+function activeBusiness() {
   const business = useAppStore.getState().activeBusiness;
   if (!business) throw new BusinessRequiredError();
-  return business.id;
+  return business;
 }
 
 export const useBankStore = create<BankState>()((set) => {
@@ -39,10 +40,11 @@ export const useBankStore = create<BankState>()((set) => {
     set((state) => ({ businessId, banks, status: "ready", error: null, revision: state.revision + 1 }));
   }
 
-  async function mutate<T>(task: (businessId: string) => Promise<T>): Promise<T> {
-    const businessId = activeBusinessId();
-    const result = await task(businessId);
-    await refetch(businessId);
+  async function mutate<T>(task: (businessId: string, currency: string) => Promise<T>): Promise<T> {
+    const { id, currency } = activeBusiness();
+    const result = await task(id, currency);
+    await refetch(id);
+    useBalanceStore.setState((state) => ({ revision: state.revision + 1 }));
     return result;
   }
 
@@ -64,8 +66,8 @@ export const useBankStore = create<BankState>()((set) => {
       }
     },
 
-    create: (input) => mutate(async (businessId) => addBank(await getDatabase(), businessId, input)),
-    update: (id, input) => mutate(async (businessId) => editBank(await getDatabase(), businessId, id, input)),
+    create: (input) => mutate(async (businessId, currency) => addBank(await getDatabase(), businessId, currency, input)),
+    update: (id, input) => mutate(async (businessId, currency) => editBank(await getDatabase(), businessId, currency, id, input)),
     setArchived: (id, archived) => mutate(async (businessId) => setBankArchived(await getDatabase(), businessId, id, archived)),
   };
 });

@@ -13,6 +13,7 @@ export { QuickAction, type QuickActionData } from "./quick-action";
 export { Screen } from "./screen";
 export { ScreenHeader } from "./screen-header";
 export { SearchField } from "./search-field";
+export { SelectField, type SelectGroup, type SelectOption } from "./select-field";
 export { Section } from "./section";
 export { StatCard, type StatItem } from "./stat-card";
 export { StatGrid } from "./stat-grid";
