@@ -55,7 +55,7 @@ describe("migration 010: sale tax", () => {
       taxAmount: 0,
       total: 10000,
     });
-    expect(await getSalesSummary(db, "biz-1", "2026-01-01T00:00:00.000Z", "2027-01-01T00:00:00.000Z")).toEqual({
+    expect(await getSalesSummary(db, "biz-1", "2026-01-01T00:00:00.000Z", "2027-01-01T00:00:00.000Z")).toMatchObject({
       count: 1,
       total: 10000,
       discount: 2000,

@@ -1,6 +1,7 @@
 import type { Discount } from "@/lib/discount";
 
 import type { SalePaymentLine } from "./payment";
+import type { ReturnState, SaleReturn } from "./sale-return";
 
 export const SALE_MAX_LINES = 200;
 
@@ -16,6 +17,8 @@ export type Sale = {
   taxAmount: number;
   total: number;
   payments: SalePaymentLine[];
+  refunded: number;
+  returnState: ReturnState;
   createdAt: string;
 };
 
@@ -32,9 +35,18 @@ export type SaleItem = {
   discountAmount: number;
   lineTotal: number;
   position: number;
+  returnedQuantity: number;
 };
 
-export type SaleWithItems = Sale & { items: SaleItem[] };
+export type SaleWithItems = Sale & { items: SaleItem[]; returns: SaleReturn[] };
+
+export type SaleQuery = {
+  search?: string;
+  from?: string;
+  to?: string;
+  limit?: number;
+  offset?: number;
+};
 
 export type NewSale = {
   businessId: string;
@@ -48,7 +60,7 @@ export type NewSale = {
   total: number;
 };
 
-export type NewSaleItem = Omit<SaleItem, "id">;
+export type NewSaleItem = Omit<SaleItem, "id" | "returnedQuantity">;
 
 export type SaleLineInput = {
   productId: string;
@@ -61,4 +73,6 @@ export type SalesSummary = {
   total: number;
   discount: number;
   tax: number;
+  returns: number;
+  refunded: number;
 };
