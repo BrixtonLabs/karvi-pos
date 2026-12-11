@@ -4,12 +4,13 @@ import History from "lucide-react-native/icons/rotate-ccw-clock";
 
 import { EmptyState, Screen, ScreenHeader, Section, StatGrid } from "@/components/ui";
 import { AmountList } from "@/features/payments/components/amount-list";
+import { paymentTotalRows } from "@/features/payments/payment-presentation";
 import { useAppStore } from "@/stores/app-store";
 
 import { NewSaleBanner } from "./components/new-sale-banner";
 import { SalesList } from "./components/sales-list";
 import { useSalesOverview } from "./hooks/use-sales";
-import { paymentRows, salesStats } from "./sales-data";
+import { salesStats } from "./sales-data";
 
 export function SalesScreen() {
   const router = useRouter();
@@ -32,7 +33,7 @@ export function SalesScreen() {
       <NewSaleBanner onPress={newSale} />
       <StatGrid items={salesStats(today, currency)} />
       <Section title="Today by payment" actionLabel="Balances" onActionPress={() => router.push("/balances")}>
-        <AmountList rows={paymentRows(payments, currency)} />
+        <AmountList rows={paymentTotalRows(payments, currency)} />
       </Section>
       <Section title="Recent sales">{history}</Section>
     </Screen>

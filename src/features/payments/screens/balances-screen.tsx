@@ -8,7 +8,7 @@ import { StyleSheet, View } from "react-native";
 import { LoadingSpinner } from "@/components/feedback/loading-spinner";
 import { AppText, EmptyState, IconButton, Screen, ScreenHeader, Section } from "@/components/ui";
 import { Spacing } from "@/constants/spacing";
-import { accountLabel, bankTotal, PAYMENT_METHOD_LABELS, PAYMENT_METHODS, type BalanceAdjustment } from "@/domain/payment";
+import { bankTotal, paymentLabel, WALLET_LABELS, WALLETS, type BalanceAccount, type BalanceAdjustment } from "@/domain/payment";
 import { formatDateTime } from "@/features/products/utils/product-formatters";
 import { useThemeColors } from "@/hooks/use-theme-colors";
 import { formatMoney } from "@/lib/money";
@@ -16,17 +16,19 @@ import { useAppStore } from "@/stores/app-store";
 
 import { AmountList, type AmountRow } from "../components/amount-list";
 import { useBalances } from "../hooks/use-balances";
-import { PAYMENT_METHOD_ICONS, PAYMENT_METHOD_TONES } from "../payment-presentation";
+import { PAYMENT_METHOD_ICONS, PAYMENT_METHOD_TONES, paymentTotalRows } from "../payment-presentation";
 
 function adjustmentRow(adjustment: BalanceAdjustment, currency: string): AmountRow {
   const account =
-    adjustment.method === "bank_transfer" && adjustment.bankId
-      ? accountLabel({ method: "bank_transfer", bankId: adjustment.bankId }, adjustment.bankName)
-      : PAYMENT_METHOD_LABELS[adjustment.method];
+    adjustment.method === "bank_transfer"
+      ? (adjustment.bankName ?? "Bank")
+      : paymentLabel({ method: adjustment.method, wallet: adjustment.wallet, bankName: null });
   const amount = formatMoney(Math.abs(adjustment.amount), currency);
+  let label = adjustment.note ?? (adjustment.amount > 0 ? "Money added" : "Money taken out");
+  if (adjustment.kind === "opening") label = "Opening balance";
   return {
     key: adjustment.id,
-    label: adjustment.note ?? (adjustment.amount > 0 ? "Money added" : "Money taken out"),
+    label,
     caption: `${account} · ${formatDateTime(adjustment.createdAt)}`,
     amount: adjustment.amount > 0 ? `+ ${amount}` : `- ${amount}`,
     negative: adjustment.amount < 0,
@@ -42,8 +44,8 @@ export function BalancesScreen() {
   const { balances, today, adjustments, loading, error, reload } = useBalances();
   const money = (amount: number) => formatMoney(amount, currency);
 
-  const adjust = (params: { method: "cash" | "online" } | { method: "bank_transfer"; bankId: string }) =>
-    router.push({ pathname: "/balances/adjust", params });
+  const adjust = (account: BalanceAccount) => router.push({ pathname: "/balances/adjust", params: account });
+  const openingCaption = (opening: number) => (opening > 0 ? `Opening ${money(opening)}` : "No opening balance");
 
   const header = (
     <View style={styles.header}>
@@ -74,49 +76,45 @@ export function BalancesScreen() {
     {
       key: "cash",
       label: "Cash",
-      caption: "Cash sales and adjustments",
+      caption: openingCaption(balances.openings.cash),
       amount: money(balances.cash),
       negative: balances.cash < 0,
       icon: PAYMENT_METHOD_ICONS.cash,
       tone: PAYMENT_METHOD_TONES.cash,
-      hint: "Adjusts the cash balance",
+      hint: "Adjusts the cash balance or sets its opening balance",
       onPress: () => adjust({ method: "cash" }),
     },
-    {
-      key: "online",
-      label: "Online",
-      caption: "Wallets such as eSewa or Khalti",
-      amount: money(balances.online),
-      negative: balances.online < 0,
-      icon: PAYMENT_METHOD_ICONS.online,
-      tone: PAYMENT_METHOD_TONES.online,
-      hint: "Adjusts the online balance",
-      onPress: () => adjust({ method: "online" }),
-    },
+    ...WALLETS.map(
+      (wallet): AmountRow => ({
+        key: wallet,
+        label: WALLET_LABELS[wallet],
+        caption: `Wallet · ${openingCaption(balances.openings.wallets[wallet])}`,
+        amount: money(balances.wallets[wallet]),
+        negative: balances.wallets[wallet] < 0,
+        icon: PAYMENT_METHOD_ICONS.wallet,
+        tone: PAYMENT_METHOD_TONES.wallet,
+        hint: `Adjusts the ${WALLET_LABELS[wallet]} balance or sets its opening balance`,
+        onPress: () => adjust({ method: "wallet", wallet }),
+      }),
+    ),
     ...balances.banks.map(
-      ({ bank, balance }): AmountRow => ({
+      ({ bank, balance, opening }): AmountRow => ({
         key: bank.id,
         label: bank.name,
-        caption: [bank.accountNumber ? `Account ${bank.accountNumber}` : "Bank transfer", bank.isActive ? null : "Archived"]
+        caption: [bank.accountNumber ? `Account ${bank.accountNumber}` : null, openingCaption(opening), bank.isActive ? null : "Archived"]
           .filter(Boolean)
           .join(" · "),
         amount: money(balance),
         negative: balance < 0,
         icon: PAYMENT_METHOD_ICONS.bank_transfer,
         tone: PAYMENT_METHOD_TONES.bank_transfer,
-        hint: "Adjusts this bank balance",
+        hint: "Adjusts this bank balance or sets its opening balance",
         onPress: () => adjust({ method: "bank_transfer", bankId: bank.id }),
       }),
     ),
   ];
 
-  const todayRows: AmountRow[] = PAYMENT_METHODS.map((method) => ({
-    key: method,
-    label: PAYMENT_METHOD_LABELS[method],
-    amount: money(today[method]),
-    icon: PAYMENT_METHOD_ICONS[method],
-    tone: PAYMENT_METHOD_TONES[method],
-  }));
+  const todayRows = paymentTotalRows(today, currency);
 
   const banksTotal = bankTotal(balances);
 
@@ -128,7 +126,7 @@ export function BalancesScreen() {
           {balances.banks.length > 0
             ? `${money(banksTotal)} across ${balances.banks.length} bank${balances.banks.length === 1 ? "" : "s"}. `
             : ""}
-          Tap a balance to add or take out money, for example an opening balance or cash moved to the bank.
+          Tap a balance to set its opening balance, or to add or take out money, for example cash moved to the bank.
         </AppText>
       </Section>
 

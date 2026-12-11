@@ -10,7 +10,7 @@ import { useAppStore } from "./app-store";
 
 type BalanceState = {
   revision: number;
-  adjust: (account: BalanceAccount, input: BalanceAdjustmentInput) => Promise<BalanceAdjustment>;
+  adjust: (account: BalanceAccount, input: BalanceAdjustmentInput) => Promise<BalanceAdjustment | null>;
 };
 
 export const useBalanceStore = create<BalanceState>()((set) => ({

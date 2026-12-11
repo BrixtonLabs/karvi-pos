@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import { getDatabase } from "@/database/db";
 import type { BalanceAdjustment, Balances, PaymentTotals } from "@/domain/payment";
-import { NO_PAYMENT_TOTALS } from "@/domain/payment";
+import { NO_PAYMENT_TOTALS, NO_WALLET_TOTALS } from "@/domain/payment";
 import { dayRange } from "@/features/sales/services/sale.service";
 import { useAppStore } from "@/stores/app-store";
 import { useBalanceStore } from "@/stores/balance-store";
@@ -19,7 +19,7 @@ type BalancesState = {
   error: string | null;
 };
 
-const NO_BALANCES: Balances = { cash: 0, online: 0, banks: [] };
+const NO_BALANCES: Balances = { cash: 0, wallets: NO_WALLET_TOTALS, banks: [], openings: { cash: 0, wallets: NO_WALLET_TOTALS } };
 const EMPTY: BalancesState = { key: "", balances: NO_BALANCES, today: NO_PAYMENT_TOTALS, adjustments: [], error: null };
 
 export function useBalances() {

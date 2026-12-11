@@ -13,15 +13,18 @@ import { AppText, Card, ChipGroup, EmptyState, IconBadge } from "@/components/ui
 import { Spacing } from "@/constants/spacing";
 import {
   accountLabel,
-  BALANCE_DIRECTION_LABELS,
-  BALANCE_DIRECTIONS,
+  BALANCE_ACTION_LABELS,
+  BALANCE_ACTIONS,
   BALANCE_NOTE_MAX,
   isPaymentMethod,
+  isWallet,
+  sameAccount,
   type BalanceAccount,
-  type BalanceDirection,
+  type BalanceAction,
+  type Balances,
 } from "@/domain/payment";
 import { useThemeColors } from "@/hooks/use-theme-colors";
-import { currencyConfig, formatMoney, parseMoney } from "@/lib/money";
+import { currencyConfig, formatMoney, parseMoney, toMoneyInput } from "@/lib/money";
 import { useAppStore } from "@/stores/app-store";
 import { useBalanceStore } from "@/stores/balance-store";
 
@@ -40,17 +43,25 @@ const FormTextField = BaseTextField<BalanceAdjustmentInput>;
 
 const SAVE_ERROR = "We couldn't save this change. Please try again.";
 
-function toAccount(method: string | undefined, bankId: string | undefined): BalanceAccount | null {
+function toAccount(method: string | undefined, wallet: string | undefined, bankId: string | undefined): BalanceAccount | null {
   if (!isPaymentMethod(method)) return null;
   if (method === "bank_transfer") return bankId ? { method, bankId } : null;
+  if (method === "wallet") return isWallet(wallet) ? { method, wallet } : null;
   return { method };
+}
+
+function amountsFor(balances: Balances, account: BalanceAccount): { balance: number; opening: number } {
+  if (account.method === "cash") return { balance: balances.cash, opening: balances.openings.cash };
+  if (account.method === "wallet") return { balance: balances.wallets[account.wallet], opening: balances.openings.wallets[account.wallet] };
+  const entry = balances.banks.find((bank) => sameAccount({ method: "bank_transfer", wallet: null, bankId: bank.bank.id }, account));
+  return { balance: entry?.balance ?? 0, opening: entry?.opening ?? 0 };
 }
 
 export function BalanceAdjustmentScreen() {
   const router = useRouter();
   const colors = useThemeColors();
-  const { method, bankId } = useLocalSearchParams<{ method?: string; bankId?: string }>();
-  const account = toAccount(method, bankId);
+  const { method, wallet, bankId } = useLocalSearchParams<{ method?: string; wallet?: string; bankId?: string }>();
+  const account = toAccount(method, wallet, bankId);
   const { all, loading: banksLoading } = useBanks();
   const { balances, loading: balancesLoading } = useBalances();
 
@@ -60,9 +71,8 @@ export function BalanceAdjustmentScreen() {
   const loading = banksLoading || balancesLoading;
 
   if (account && !loading && (account.method !== "bank_transfer" || bank)) {
-    let balance = account.method === "cash" ? balances.cash : balances.online;
-    if (account.method === "bank_transfer") balance = balances.banks.find((entry) => entry.bank.id === account.bankId)?.balance ?? 0;
-    return <BalanceAdjustmentForm account={account} label={accountLabel(account, bank?.name)} balance={balance} onClose={goBack} />;
+    const { balance, opening } = amountsFor(balances, account);
+    return <BalanceAdjustmentForm account={account} label={accountLabel(account, bank?.name)} balance={balance} opening={opening} onClose={goBack} />;
   }
 
   return (
@@ -80,10 +90,11 @@ type FormProps = {
   account: BalanceAccount;
   label: string;
   balance: number;
+  opening: number;
   onClose: () => void;
 };
 
-function BalanceAdjustmentForm({ account, label, balance, onClose }: FormProps) {
+function BalanceAdjustmentForm({ account, label, balance, opening, onClose }: FormProps) {
   const colors = useThemeColors();
   const currency = useAppStore((state) => state.activeBusiness?.currency ?? "NPR");
   const adjust = useBalanceStore((state) => state.adjust);
@@ -103,12 +114,19 @@ function BalanceAdjustmentForm({ account, label, balance, onClose }: FormProps) 
     clearErrors,
     formState: { isSubmitting, errors },
   } = methods;
-  const [direction, amount] = useWatch({ control, name: ["direction", "amount"] });
+  const [action, amount] = useWatch({ control, name: ["action", "amount"] });
 
   const parsed = amount.trim() === "" ? null : parseMoney(amount, currency);
-  const after = parsed === null || parsed === 0 ? null : balance + (direction === "add" ? parsed : -parsed);
+  let after: number | null = null;
+  if (parsed !== null && action === "opening") after = balance - opening + parsed;
+  else if (parsed !== null && parsed > 0) after = balance + (action === "add" ? parsed : -parsed);
 
-  const changeDirection = (next: BalanceDirection) => setValue("direction", next, { shouldDirty: true });
+  const changeAction = (next: BalanceAction) => {
+    if (next === action) return;
+    setValue("action", next, { shouldDirty: true });
+    setValue("amount", next === "opening" && opening > 0 ? toMoneyInput(opening, currency) : "");
+    clearErrors();
+  };
 
   const save = handleSubmit(async () => {
     clearErrors("root");
@@ -135,7 +153,7 @@ function BalanceAdjustmentForm({ account, label, balance, onClose }: FormProps) 
         onSave={save}
         saving={isSubmitting}
         canSave={!isSubmitting}
-        saveLabel={direction === "add" ? "Add money" : "Take out money"}
+        saveLabel={action === "opening" ? "Save opening balance" : BALANCE_ACTION_LABELS[action]}
         error={errors.root?.save?.message}
       >
         <Card style={styles.summary}>
@@ -146,6 +164,9 @@ function BalanceAdjustmentForm({ account, label, balance, onClose }: FormProps) 
             </AppText>
             <AppText variant="caption" tone="secondary">
               Balance: {formatMoney(balance, currency)}
+            </AppText>
+            <AppText variant="caption" tone="secondary">
+              Opening balance: {formatMoney(opening, currency)}
             </AppText>
           </View>
           {after !== null && (
@@ -161,15 +182,11 @@ function BalanceAdjustmentForm({ account, label, balance, onClose }: FormProps) 
         </Card>
 
         <EditSection title="Change">
-          <ChipGroup
-            options={BALANCE_DIRECTIONS}
-            selected={direction}
-            labelFor={(option) => BALANCE_DIRECTION_LABELS[option]}
-            onSelect={changeDirection}
-          />
+          <ChipGroup options={BALANCE_ACTIONS} selected={action} labelFor={(option) => BALANCE_ACTION_LABELS[option]} onSelect={changeAction} />
           <FormTextField
             name="amount"
-            label="Amount"
+            label={action === "opening" ? "Opening balance" : "Amount"}
+            hint={action === "opening" ? "Money already here when you started using Karvi. Replaces the previous opening balance." : undefined}
             required
             icon={Banknote}
             suffix={currencyConfig(currency).symbol}
@@ -180,17 +197,19 @@ function BalanceAdjustmentForm({ account, label, balance, onClose }: FormProps) 
           />
         </EditSection>
 
-        <EditSection title="Note" description="Saved with the change so you can explain it later.">
-          <FormTextField
-            name="note"
-            label="Note"
-            icon={FileText}
-            hint="Optional"
-            placeholder="e.g. Opening balance, moved to bank"
-            maxLength={BALANCE_NOTE_MAX}
-            multiline
-          />
-        </EditSection>
+        {action !== "opening" && (
+          <EditSection title="Note" description="Saved with the change so you can explain it later.">
+            <FormTextField
+              name="note"
+              label="Note"
+              icon={FileText}
+              hint="Optional"
+              placeholder="e.g. Moved to bank, paid a supplier"
+              maxLength={BALANCE_NOTE_MAX}
+              multiline
+            />
+          </EditSection>
+        )}
       </EditSheet>
     </FormProvider>
   );
