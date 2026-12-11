@@ -5,6 +5,7 @@ export const METADATA_KEYS = {
   seedVersion: "seed_version",
   onboardingCompleted: "onboarding_completed",
   activeBusinessId: "active_business_id",
+  receiptFolderUri: "receipt_folder_uri",
 } as const;
 
 export type MetadataKey = (typeof METADATA_KEYS)[keyof typeof METADATA_KEYS];

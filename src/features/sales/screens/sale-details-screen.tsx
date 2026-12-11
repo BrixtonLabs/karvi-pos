@@ -6,8 +6,8 @@ import Plus from "lucide-react-native/icons/plus";
 import Download from "lucide-react-native/icons/download";
 import Share2 from "lucide-react-native/icons/share-2";
 import Undo2 from "lucide-react-native/icons/undo-2";
-import { Fragment, useState } from "react";
-import { Alert, ScrollView, StyleSheet, View } from "react-native";
+import { Fragment, useMemo } from "react";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LoadingSpinner } from "@/components/feedback/loading-spinner";
@@ -26,7 +26,7 @@ import { taxRateLabel } from "@/lib/tax";
 import { useAppStore } from "@/stores/app-store";
 
 import { useSale } from "../hooks/use-sales";
-import { downloadReceipt, shareReceipt } from "../receipt-pdf";
+import { useReceiptActions } from "../hooks/use-receipt-actions";
 
 export function SaleDetailsScreen() {
   const router = useRouter();
@@ -65,35 +65,11 @@ function SaleDetails({ sale, justCompleted, onBack }: { sale: SaleWithItems; jus
   const single = sale.payments.length === 1 ? sale.payments[0] : null;
   const canReturn = sale.items.some((item) => item.returnedQuantity < item.quantity);
 
-  const [busy, setBusy] = useState<"share" | "download" | null>(null);
-  const receiptBusiness = { name: business?.name ?? "Karvi", currency, phone: business?.phone, email: business?.email, address: business?.address };
-
-  const share = async () => {
-    if (busy) return;
-    setBusy("share");
-    try {
-      await shareReceipt(sale, receiptBusiness);
-    } catch (error) {
-      console.error("[sales] Failed to share the receipt", error);
-      Alert.alert("Couldn't share the receipt", "Please try again.");
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const download = async () => {
-    if (busy) return;
-    setBusy("download");
-    try {
-      const result = await downloadReceipt(sale, receiptBusiness);
-      if (result.status === "saved") Alert.alert("Receipt saved", `Saved to ${result.folder || "the folder you chose"}.`);
-    } catch (error) {
-      console.error("[sales] Failed to save the receipt", error);
-      Alert.alert("Couldn't save the receipt", "Please try again.");
-    } finally {
-      setBusy(null);
-    }
-  };
+  const receiptBusiness = useMemo(
+    () => ({ name: business?.name ?? "Karvi", currency, phone: business?.phone, email: business?.email, address: business?.address }),
+    [business?.name, business?.phone, business?.email, business?.address, currency],
+  );
+  const { busy, share, download } = useReceiptActions(sale, receiptBusiness);
 
   const startReturn = () => router.push({ pathname: "/sale/[id]/return", params: { id: sale.id } });
 
