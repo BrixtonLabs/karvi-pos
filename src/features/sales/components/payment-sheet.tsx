@@ -8,7 +8,16 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LoadingSpinner } from "@/components/feedback/loading-spinner";
 import { AppText, Button, ChipGroup, IconButton } from "@/components/ui";
 import { Radius, Spacing } from "@/constants/spacing";
-import { DEFAULT_PAYMENT_METHOD, PAYMENT_METHOD_LABELS, PAYMENT_METHODS, type PaymentMethod, type SalePayment } from "@/domain/payment";
+import {
+  DEFAULT_PAYMENT_METHOD,
+  PAYMENT_METHOD_LABELS,
+  PAYMENT_METHODS,
+  WALLET_LABELS,
+  WALLETS,
+  type PaymentMethod,
+  type SalePayment,
+  type Wallet,
+} from "@/domain/payment";
 import { useBanks } from "@/features/payments/hooks/use-banks";
 import { useThemeColors } from "@/hooks/use-theme-colors";
 import { withAlpha } from "@/lib/color";
@@ -28,6 +37,7 @@ export function PaymentSheet({ total, currency, saving, onSubmit, onAddBank, onC
   const insets = useSafeAreaInsets();
   const { banks, loading } = useBanks();
   const [method, setMethod] = useState<PaymentMethod>(DEFAULT_PAYMENT_METHOD);
+  const [wallet, setWallet] = useState<Wallet>(WALLETS[0]);
   const [chosenBankId, setChosenBankId] = useState<string | null>(null);
 
   const bankId = banks.some((bank) => bank.id === chosenBankId) ? chosenBankId : (banks[0]?.id ?? null);
@@ -37,7 +47,7 @@ export function PaymentSheet({ total, currency, saving, onSubmit, onAddBank, onC
 
   const submit = () => {
     if (needsBank) return;
-    onSubmit({ method, bankId: method === "bank_transfer" ? bankId : null });
+    onSubmit({ method, wallet: method === "wallet" ? wallet : null, bankId: method === "bank_transfer" ? bankId : null });
   };
 
   return (
@@ -69,6 +79,13 @@ export function PaymentSheet({ total, currency, saving, onSubmit, onAddBank, onC
             <AppText variant="label">How did the customer pay?</AppText>
             <ChipGroup options={PAYMENT_METHODS} selected={method} labelFor={(option) => PAYMENT_METHOD_LABELS[option]} onSelect={setMethod} />
           </View>
+
+          {method === "wallet" && (
+            <View style={styles.group}>
+              <AppText variant="label">Which wallet?</AppText>
+              <ChipGroup options={WALLETS} selected={wallet} labelFor={(option) => WALLET_LABELS[option]} onSelect={setWallet} />
+            </View>
+          )}
 
           {method === "bank_transfer" && (
             <View style={styles.group}>

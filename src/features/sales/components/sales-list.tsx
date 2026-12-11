@@ -32,7 +32,7 @@ export function SalesList({ sales, currency }: SalesListProps) {
             {index > 0 && <View style={[styles.divider, { backgroundColor: colors.border }]} />}
             <PressableScale
               accessibilityRole="button"
-              accessibilityLabel={`Sale ${sale.saleNumber}, ${total}, ${items}, ${date}, ${paymentLabel(sale.paymentMethod, sale.bankName)}`}
+              accessibilityLabel={`Sale ${sale.saleNumber}, ${total}, ${items}, ${date}, ${paymentLabel({ method: sale.paymentMethod, wallet: sale.wallet, bankName: sale.bankName })}`}
               accessibilityHint="Opens the sale"
               pressedScale={0.98}
               onPress={() => router.push({ pathname: "/sale/[id]", params: { id: sale.id } })}
@@ -44,7 +44,7 @@ export function SalesList({ sales, currency }: SalesListProps) {
                   Sale #{sale.saleNumber} · {items}
                 </AppText>
                 <AppText variant="caption" tone="secondary" numberOfLines={1}>
-                  {date} · {paymentLabel(sale.paymentMethod, sale.bankName)}
+                  {date} · {paymentLabel({ method: sale.paymentMethod, wallet: sale.wallet, bankName: sale.bankName })}
                 </AppText>
               </View>
               <AppText variant="label">{total}</AppText>

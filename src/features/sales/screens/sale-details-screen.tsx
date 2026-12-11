@@ -56,7 +56,7 @@ function SaleDetails({ sale, justCompleted, onBack }: { sale: SaleWithItems; jus
   const insets = useSafeAreaInsets();
   const currency = useAppStore((state) => state.activeBusiness?.currency ?? "NPR");
   const total = formatMoney(sale.total, currency);
-  const paidBy = paymentLabel(sale.paymentMethod, sale.bankName);
+  const paidBy = paymentLabel({ method: sale.paymentMethod, wallet: sale.wallet, bankName: sale.bankName });
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
