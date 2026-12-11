@@ -57,6 +57,7 @@ export type ProductQuery = {
   status?: ProductStatus;
   categoryId?: string | null;
   lowStock?: boolean;
+  inStock?: boolean;
   search?: string;
   limit?: number;
   offset?: number;

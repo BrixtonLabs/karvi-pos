@@ -130,6 +130,9 @@ export async function getProductsByBusiness(
     where.push("p.category_id = ?");
     params.push(query.categoryId);
   }
+  if (query.inStock) {
+    where.push("(p.track_stock = 0 OR p.stock_quantity > 0)");
+  }
   if (query.lowStock) {
     where.push(lowStockCondition("p."));
   }

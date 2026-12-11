@@ -11,7 +11,7 @@ On every launch the app:
 
 ## Tables
 
-The schema below is the result of migrations 1 to 7.
+The schema below is the result of migrations 1 to 8.
 
 ```
 owners ──< businesses ──< categories >── category_templates
@@ -19,7 +19,9 @@ owners ──< businesses ──< categories >── category_templates
                 ├────< products >── units
                 │        (category optional)
                 │            │
-                └────< stock_movements
+                ├────< stock_movements >── sales (optional)
+                │
+                └────< sales ──< sale_items >── products
 ```
 
 ### `app_metadata`
@@ -131,11 +133,43 @@ Business-owned. One row for every change to a product's stock, so the rows for a
 | `id` | TEXT | Primary key. UUID, except rows created by migration 6, which use a random 32-character hex string. |
 | `business_id` | TEXT | References `businesses(id)`, `ON DELETE RESTRICT`. |
 | `product_id` | TEXT | References `products(id)`, `ON DELETE RESTRICT`. |
-| `reason` | TEXT | `opening`, `received`, `damaged`, `expired`, `lost` or `correction`. Never blank. |
+| `reason` | TEXT | `opening`, `received`, `damaged`, `expired`, `lost`, `correction` or `sale`. Never blank. |
 | `quantity_change` | INTEGER | Thousandths of the product's unit. Positive adds stock, negative removes it. Never zero. |
 | `quantity_after` | INTEGER | The product's stock right after this change. |
 | `note` | TEXT | Optional. |
+| `sale_id` | TEXT | References `sales(id)`, `ON DELETE RESTRICT`. Set on `sale` movements, empty otherwise. |
 | `created_at` | TEXT | |
+
+### `sales`
+
+Business-owned. One row per completed sale. Rows are never edited or deleted.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | TEXT | Primary key, UUID. |
+| `business_id` | TEXT | References `businesses(id)`, `ON DELETE RESTRICT`. |
+| `sale_number` | INTEGER | Counts up from 1 for each business. Unique per business. |
+| `item_count` | INTEGER | Number of lines. At least 1. |
+| `subtotal` | INTEGER | Sum of the line totals, in minor units. |
+| `total` | INTEGER | Amount to pay, in minor units. Equal to `subtotal` until discounts and tax exist. |
+| `created_at` | TEXT | When the sale was completed. |
+
+### `sale_items`
+
+The lines of a sale. They belong to the business through `sale_id`. Each line copies what it needs from the product, so later edits to a product never change a past sale.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | TEXT | Primary key, UUID. |
+| `sale_id` | TEXT | References `sales(id)`, `ON DELETE RESTRICT`. |
+| `product_id` | TEXT | References `products(id)`, `ON DELETE RESTRICT`. |
+| `product_name` | TEXT | The product's name when it was sold. |
+| `unit_symbol` | TEXT | The unit symbol when it was sold. Optional. |
+| `quantity` | INTEGER | Thousandths of the unit. Above zero. |
+| `unit_price` | INTEGER | Selling price when it was sold, in minor units. |
+| `cost_price` | INTEGER | Cost price when it was sold, kept for profit reports. |
+| `line_total` | INTEGER | `unit_price` times `quantity`, rounded to the nearest minor unit. |
+| `position` | INTEGER | Order of the line in the sale. |
 
 ## Identifiers
 
@@ -162,17 +196,23 @@ Every business-owned table has a `business_id` column. Repositories filter every
 | `products` | `products_business_sku_idx`, `products_business_barcode_idx` unique, `COLLATE NOCASE` | Unique SKU and barcode per business. |
 | `stock_movements` | `stock_movements_product_idx (product_id, created_at)` | A product's history, newest first. |
 | `stock_movements` | `stock_movements_business_idx (business_id, created_at)` | A business's stock changes over time. |
+| `stock_movements` | `stock_movements_sale_idx (sale_id)` | The stock changes of a sale. |
+| `sales` | `sales_business_number_idx (business_id, sale_number)` unique | One sale number per business. |
+| `sales` | `sales_business_created_idx (business_id, created_at)` | Recent sales and totals for a day. |
+| `sale_items` | `sale_items_sale_idx (sale_id, position)` | The lines of a sale, in order. |
+| `sale_items` | `sale_items_product_idx (product_id)` | Sales of a product. |
 
 ## Data Integrity
 
 - Foreign keys are enforced on every connection.
 - `CHECK` constraints keep booleans to 0 or 1, prices non-negative, tax rates within 0 to 100 and SKUs and barcodes non-blank.
-- `stock_quantity` has no `CHECK` constraint. The services only accept an opening stock of zero or more and refuse an adjustment that would take stock below zero. The column is left free to go negative later if sales are allowed to oversell.
-- `stock_movements.reason` has no list of allowed values in the schema, because sales will later add their own reasons. The stock service only accepts the reasons listed above.
-- Stock is never written directly. The stock service updates `products.stock_quantity` and inserts the matching `stock_movements` row in one transaction.
+- `stock_quantity` has no `CHECK` constraint. The services only accept an opening stock of zero or more and refuse an adjustment or a sale that would take stock below zero.
+- `stock_movements.reason` has no list of allowed values in the schema. The stock service accepts every reason above except `sale`, which only the sale service writes.
+- Stock is never written directly. The stock service and the sale service update `products.stock_quantity` and insert the matching `stock_movements` row in one transaction.
+- A sale, its lines and its stock changes are written in one transaction. If any line fails, nothing is saved.
 - Services validate with Zod before writing, and translate constraint errors into readable messages.
 - Multi-step writes run inside a transaction.
-- Before deleting a product, the service counts rows in any table with a foreign key to `products` and refuses if any exist. This keeps working as new tables, such as sales lines, are added. A product with stock history can therefore be archived but not deleted.
+- Before deleting a product, the service counts rows in any table with a foreign key to `products` and refuses if any exist. This keeps working as new tables are added. A product with stock history or sales can therefore be archived but not deleted.
 
 ## Migrations
 
@@ -187,6 +227,7 @@ Migrations live in `src/database/migrations/`:
 | 5 | `005_product_stock.ts` | Adds `products.stock_quantity`, starting existing products at 0. |
 | 6 | `006_stock_movements.ts` | Adds `stock_movements` and gives every product that already has stock an `opening` movement. |
 | 7 | `007_product_low_stock_level.ts` | Adds `products.low_stock_level`, empty for existing products. |
+| 8 | `008_sales.ts` | Adds `sales` and `sale_items`, and `stock_movements.sale_id`, empty for existing movements. |
 
 How they run (`migrations/index.ts`):
 

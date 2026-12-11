@@ -118,5 +118,29 @@ export type StockMovementRow = {
   quantity_change: number;
   quantity_after: number;
   note: string | null;
+  sale_id: string | null;
   created_at: string;
+};
+
+export type SaleRow = {
+  id: string;
+  business_id: string;
+  sale_number: number;
+  item_count: number;
+  subtotal: number;
+  total: number;
+  created_at: string;
+};
+
+export type SaleItemRow = {
+  id: string;
+  sale_id: string;
+  product_id: string;
+  product_name: string;
+  unit_symbol: string | null;
+  quantity: number;
+  unit_price: number;
+  cost_price: number;
+  line_total: number;
+  position: number;
 };

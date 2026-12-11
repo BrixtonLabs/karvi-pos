@@ -189,8 +189,8 @@ describe("product repository", () => {
     const coke = await createProduct(db, product());
     expect(await countProductReferences(db, coke.id)).toBe(0);
 
-    await db.exec(`CREATE TABLE sale_items (id TEXT PRIMARY KEY, product_id TEXT REFERENCES products (id))`);
-    await db.run("INSERT INTO sale_items (id, product_id) VALUES ('s1', ?), ('s2', ?)", [coke.id, coke.id]);
+    await db.exec(`CREATE TABLE quote_items (id TEXT PRIMARY KEY, product_id TEXT REFERENCES products (id))`);
+    await db.run("INSERT INTO quote_items (id, product_id) VALUES ('s1', ?), ('s2', ?)", [coke.id, coke.id]);
 
     expect(await countProductReferences(db, coke.id)).toBe(2);
   });

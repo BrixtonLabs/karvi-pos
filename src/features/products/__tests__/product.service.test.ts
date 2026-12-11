@@ -323,8 +323,8 @@ describe("product service", () => {
       const coke = await addProduct(db, shop.id, input());
       await expect(removeProduct(db, cafe.id, coke.id)).rejects.toBeInstanceOf(ProductNotFoundError);
 
-      await db.exec("CREATE TABLE sale_items (id TEXT PRIMARY KEY, product_id TEXT REFERENCES products (id))");
-      await db.run("INSERT INTO sale_items (id, product_id) VALUES ('s1', ?)", [coke.id]);
+      await db.exec("CREATE TABLE quote_items (id TEXT PRIMARY KEY, product_id TEXT REFERENCES products (id))");
+      await db.run("INSERT INTO quote_items (id, product_id) VALUES ('s1', ?)", [coke.id]);
 
       await expect(removeProduct(db, shop.id, coke.id)).rejects.toBeInstanceOf(ProductInUseError);
       expect(await getProductById(db, coke.id)).not.toBeNull();
