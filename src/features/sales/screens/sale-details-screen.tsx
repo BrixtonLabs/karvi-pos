@@ -14,6 +14,7 @@ import type { SaleWithItems } from "@/domain/sale";
 import { formatDateTime } from "@/features/products/utils/product-formatters";
 import { useThemeColors } from "@/hooks/use-theme-colors";
 import { withAlpha } from "@/lib/color";
+import { discountLabel } from "@/lib/discount";
 import { formatMoney } from "@/lib/money";
 import { formatQuantity } from "@/lib/quantity";
 import { useAppStore } from "@/stores/app-store";
@@ -95,7 +96,7 @@ function SaleDetails({ sale, justCompleted, onBack }: { sale: SaleWithItems; jus
             return (
               <Fragment key={item.id}>
                 {index > 0 && <View style={[styles.divider, { backgroundColor: colors.border }]} />}
-                <View style={styles.row} accessible accessibilityLabel={`${item.productName}, ${quantity} at ${price}, ${amount}`}>
+                <View style={styles.row} accessible accessibilityLabel={`${item.productName}, ${quantity} at ${price}${item.discount ? `, discount ${formatMoney(item.discountAmount, currency)}` : ""}, ${amount}`}>
                   <View style={styles.rowText}>
                     <AppText variant="label" numberOfLines={2}>
                       {item.productName}
@@ -103,6 +104,11 @@ function SaleDetails({ sale, justCompleted, onBack }: { sale: SaleWithItems; jus
                     <AppText variant="caption" tone="secondary">
                       {quantity} × {price}
                     </AppText>
+                    {item.discount && (
+                      <AppText variant="caption" style={{ color: colors.success }}>
+                        Discount ({discountLabel(item.discount, currency)}) − {formatMoney(item.discountAmount, currency)}
+                      </AppText>
+                    )}
                   </View>
                   <AppText variant="label">{amount}</AppText>
                 </View>
@@ -110,6 +116,25 @@ function SaleDetails({ sale, justCompleted, onBack }: { sale: SaleWithItems; jus
             );
           })}
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
+          {sale.discount && (
+            <>
+              <View style={styles.row} accessible accessibilityLabel={`Subtotal ${formatMoney(sale.subtotal, currency)}`}>
+                <AppText tone="secondary" style={styles.rowText}>
+                  Subtotal
+                </AppText>
+                <AppText variant="label">{formatMoney(sale.subtotal, currency)}</AppText>
+              </View>
+              <View style={styles.row} accessible accessibilityLabel={`Discount ${formatMoney(sale.discountAmount, currency)}`}>
+                <AppText tone="secondary" style={styles.rowText}>
+                  Discount ({discountLabel(sale.discount, currency)})
+                </AppText>
+                <AppText variant="label" style={{ color: colors.success }}>
+                  − {formatMoney(sale.discountAmount, currency)}
+                </AppText>
+              </View>
+              <View style={[styles.divider, { backgroundColor: colors.border }]} />
+            </>
+          )}
           <View style={styles.row} accessible accessibilityLabel={`Total ${total}`}>
             <AppText variant="heading" style={styles.rowText}>
               Total

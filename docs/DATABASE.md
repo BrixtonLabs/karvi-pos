@@ -11,7 +11,7 @@ On every launch the app:
 
 ## Tables
 
-The schema below is the result of migrations 1 to 8.
+The schema below is the result of migrations 1 to 9.
 
 ```
 owners ──< businesses ──< categories >── category_templates
@@ -150,8 +150,11 @@ Business-owned. One row per completed sale. Rows are never edited or deleted.
 | `business_id` | TEXT | References `businesses(id)`, `ON DELETE RESTRICT`. |
 | `sale_number` | INTEGER | Counts up from 1 for each business. Unique per business. |
 | `item_count` | INTEGER | Number of lines. At least 1. |
-| `subtotal` | INTEGER | Sum of the line totals, in minor units. |
-| `total` | INTEGER | Amount to pay, in minor units. Equal to `subtotal` until discounts and tax exist. |
+| `subtotal` | INTEGER | Sum of the line totals, after line discounts, in minor units. |
+| `discount_type` | TEXT | `amount` or `percent` for a discount on the whole sale. Empty when there is none. |
+| `discount_value` | INTEGER | What was entered: minor units for `amount`, hundredths of a percent for `percent`, so 12.5% is 1250. 0 when there is no discount. |
+| `discount_amount` | INTEGER | The discount on the whole sale in minor units. Never more than `subtotal`. |
+| `total` | INTEGER | Amount to pay, in minor units: `subtotal` minus `discount_amount`. |
 | `created_at` | TEXT | When the sale was completed. |
 
 ### `sale_items`
@@ -168,7 +171,10 @@ The lines of a sale. They belong to the business through `sale_id`. Each line co
 | `quantity` | INTEGER | Thousandths of the unit. Above zero. |
 | `unit_price` | INTEGER | Selling price when it was sold, in minor units. |
 | `cost_price` | INTEGER | Cost price when it was sold, kept for profit reports. |
-| `line_total` | INTEGER | `unit_price` times `quantity`, rounded to the nearest minor unit. |
+| `discount_type` | TEXT | `amount` or `percent` for a discount on this line. Empty when there is none. |
+| `discount_value` | INTEGER | What was entered, stored like `sales.discount_value`. |
+| `discount_amount` | INTEGER | The discount on this line in minor units. |
+| `line_total` | INTEGER | `unit_price` times `quantity`, rounded to the nearest minor unit, minus `discount_amount`. |
 | `position` | INTEGER | Order of the line in the sale. |
 
 ## Identifiers
@@ -228,6 +234,7 @@ Migrations live in `src/database/migrations/`:
 | 6 | `006_stock_movements.ts` | Adds `stock_movements` and gives every product that already has stock an `opening` movement. |
 | 7 | `007_product_low_stock_level.ts` | Adds `products.low_stock_level`, empty for existing products. |
 | 8 | `008_sales.ts` | Adds `sales` and `sale_items`, and `stock_movements.sale_id`, empty for existing movements. |
+| 9 | `009_sale_discounts.ts` | Adds the discount columns to `sales` and `sale_items`. Existing sales have no discount. |
 
 How they run (`migrations/index.ts`):
 

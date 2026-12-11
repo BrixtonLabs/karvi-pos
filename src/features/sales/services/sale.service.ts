@@ -14,6 +14,7 @@ import type { Database, SqlExecutor } from "@/database/types/database.types";
 import { isLowStock, type ProductWithRelations } from "@/domain/product";
 import { SALE_MAX_LINES, type Sale, type SaleLineInput, type SalesSummary, type SaleWithItems } from "@/domain/sale";
 import { BusinessRequiredError } from "@/features/products/services/product.service";
+import { discountAmount, isValidDiscount, type Discount } from "@/lib/discount";
 import { lineTotal, MAX_MINOR_AMOUNT } from "@/lib/money";
 import { MAX_QUANTITY } from "@/lib/quantity";
 
@@ -60,19 +61,25 @@ export type SalesPage = {
   hasMore: boolean;
 };
 
-function mergeLines(lines: readonly SaleLineInput[]): SaleLineInput[] {
-  const merged = new Map<string, number>();
+function mergeLines(lines: readonly SaleLineInput[]): Required<SaleLineInput>[] {
+  const merged = new Map<string, Required<SaleLineInput>>();
   for (const line of lines) {
     if (!line.productId) throw new SaleError("A product in this sale is missing.");
     if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0) throw new SaleError("Every product in a sale needs a quantity above zero.");
-    merged.set(line.productId, (merged.get(line.productId) ?? 0) + line.quantity);
+    if (line.discount && !isValidDiscount(line.discount)) throw new SaleError("One of the discounts is not valid.");
+    const existing = merged.get(line.productId);
+    merged.set(line.productId, {
+      productId: line.productId,
+      quantity: (existing?.quantity ?? 0) + line.quantity,
+      discount: line.discount ?? existing?.discount ?? null,
+    });
   }
   if (merged.size === 0) throw new SaleError("Add at least one product to the sale.");
   if (merged.size > SALE_MAX_LINES) throw new SaleError(`A sale can have at most ${SALE_MAX_LINES} products.`);
-  for (const quantity of merged.values()) {
-    if (quantity > MAX_QUANTITY) throw new SaleError("One of the quantities is too large.");
+  for (const line of merged.values()) {
+    if (line.quantity > MAX_QUANTITY) throw new SaleError("One of the quantities is too large.");
   }
-  return [...merged].map(([productId, quantity]) => ({ productId, quantity }));
+  return [...merged.values()];
 }
 
 async function loadSale(db: SqlExecutor, businessId: string, id: string): Promise<SaleWithItems> {
@@ -81,14 +88,32 @@ async function loadSale(db: SqlExecutor, businessId: string, id: string): Promis
   return { ...sale, items: await getSaleItems(db, sale.id) };
 }
 
-export async function completeSale(db: Database, businessId: string, lines: readonly SaleLineInput[]): Promise<CompletedSale> {
+export type CompleteSaleOptions = {
+  discount?: Discount | null;
+};
+
+export async function completeSale(
+  db: Database,
+  businessId: string,
+  lines: readonly SaleLineInput[],
+  options: CompleteSaleOptions = {},
+): Promise<CompletedSale> {
   const merged = mergeLines(lines);
+  const saleDiscount = options.discount ?? null;
+  if (saleDiscount && !isValidDiscount(saleDiscount)) throw new SaleError("The discount on this sale is not valid.");
 
   return db.transaction(async (tx) => {
     const business = await getBusinessById(tx, businessId);
     if (!business) throw new BusinessRequiredError();
 
-    const priced: { product: ProductWithRelations; quantity: number; total: number; deductsStock: boolean }[] = [];
+    const priced: {
+      product: ProductWithRelations;
+      quantity: number;
+      discount: Discount | null;
+      discountAmount: number;
+      total: number;
+      deductsStock: boolean;
+    }[] = [];
     const shortages: StockShortage[] = [];
     let subtotal = 0;
 
@@ -97,8 +122,11 @@ export async function completeSale(db: Database, businessId: string, lines: read
       if (!product) throw new SaleError("A product in this sale no longer exists. Remove it and try again.");
       if (!product.isActive) throw new SaleError(`"${product.name}" is archived. Remove it from the sale or restore it first.`);
 
-      const total = lineTotal(product.sellingPrice, line.quantity);
-      if (total === null) throw new SaleError(`The amount for "${product.name}" is too large.`);
+      const gross = lineTotal(product.sellingPrice, line.quantity);
+      if (gross === null) throw new SaleError(`The amount for "${product.name}" is too large.`);
+      const lineDiscount = discountAmount(gross, line.discount);
+      if (lineDiscount === null) throw new SaleError(`The discount on "${product.name}" is more than its amount.`);
+      const total = gross - lineDiscount;
       subtotal += total;
       if (subtotal > MAX_MINOR_AMOUNT) throw new SaleError("The total for this sale is too large.");
 
@@ -112,21 +140,26 @@ export async function completeSale(db: Database, businessId: string, lines: read
           available: product.stockQuantity,
         });
       }
-      priced.push({ product, quantity: line.quantity, total, deductsStock });
+      priced.push({ product, quantity: line.quantity, discount: lineDiscount > 0 ? line.discount : null, discountAmount: lineDiscount, total, deductsStock });
     }
 
     if (shortages.length > 0) throw new InsufficientStockError(shortages);
+
+    const saleDiscountAmount = discountAmount(subtotal, saleDiscount);
+    if (saleDiscountAmount === null) throw new SaleError("The discount is more than the total of this sale.");
 
     const sale = await createSale(tx, {
       businessId,
       saleNumber: await getNextSaleNumber(tx, businessId),
       itemCount: priced.length,
       subtotal,
-      total: subtotal,
+      discount: saleDiscountAmount > 0 ? saleDiscount : null,
+      discountAmount: saleDiscountAmount,
+      total: subtotal - saleDiscountAmount,
     });
 
     const lowStock: ProductWithRelations[] = [];
-    for (const [position, { product, quantity, total, deductsStock }] of priced.entries()) {
+    for (const [position, { product, quantity, discount, discountAmount: lineDiscount, total, deductsStock }] of priced.entries()) {
       await createSaleItem(tx, {
         saleId: sale.id,
         productId: product.id,
@@ -135,6 +168,8 @@ export async function completeSale(db: Database, businessId: string, lines: read
         quantity,
         unitPrice: product.sellingPrice,
         costPrice: product.costPrice,
+        discount,
+        discountAmount: lineDiscount,
         lineTotal: total,
         position,
       });

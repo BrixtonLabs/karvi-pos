@@ -34,7 +34,7 @@ This roadmap shows what exists in Karvi today and what is planned. It has no del
 ## 4. POS and Sales 🚧
 
 - ✅ Create a sale with a cart and quantities. Stock is reduced and recorded in the stock history.
-- 📋 Discounts on a line or the whole sale.
+- ✅ Discounts on a line or the whole sale, as an amount or a percentage.
 - 📋 Tax using the business's default tax rate.
 - 📋 Payment methods and receipts.
 - 📋 Sales history and returns.

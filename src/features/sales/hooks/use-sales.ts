@@ -16,7 +16,7 @@ type OverviewState = {
   error: string | null;
 };
 
-const NO_SALES: SalesSummary = { count: 0, total: 0 };
+const NO_SALES: SalesSummary = { count: 0, total: 0, discount: 0 };
 const EMPTY: OverviewState = { key: "", today: NO_SALES, recent: [], error: null };
 
 function messageOf(error: unknown) {

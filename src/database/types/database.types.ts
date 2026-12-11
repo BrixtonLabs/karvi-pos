@@ -128,6 +128,9 @@ export type SaleRow = {
   sale_number: number;
   item_count: number;
   subtotal: number;
+  discount_type: string | null;
+  discount_value: number;
+  discount_amount: number;
   total: number;
   created_at: string;
 };
@@ -141,6 +144,9 @@ export type SaleItemRow = {
   quantity: number;
   unit_price: number;
   cost_price: number;
+  discount_type: string | null;
+  discount_value: number;
+  discount_amount: number;
   line_total: number;
   position: number;
 };
