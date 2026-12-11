@@ -11,7 +11,7 @@ On every launch the app:
 
 ## Tables
 
-The schema below is the result of migrations 1 to 10.
+The schema below is the result of migrations 1 to 11.
 
 ```
 owners ──< businesses ──< categories >── category_templates
@@ -21,7 +21,11 @@ owners ──< businesses ──< categories >── category_templates
                 │            │
                 ├────< stock_movements >── sales (optional)
                 │
-                └────< sales ──< sale_items >── products
+                ├────< sales ──< sale_items >── products
+                │        │
+                ├────< banks (optional for a sale)
+                │        │
+                └────< balance_adjustments (bank optional)
 ```
 
 ### `app_metadata`
@@ -157,6 +161,8 @@ Business-owned. One row per completed sale. Rows are never edited or deleted.
 | `tax_rate` | INTEGER | The tax rate used for this sale, in hundredths of a percent, so 13% is 1300. 0 when no tax was charged. Copied from the business when the sale is made. |
 | `tax_amount` | INTEGER | Tax in minor units, worked out on `subtotal` minus `discount_amount` and rounded to the nearest minor unit. |
 | `total` | INTEGER | Amount to pay, in minor units: `subtotal` minus `discount_amount` plus `tax_amount`. |
+| `payment_method` | TEXT | How the customer paid: `cash`, `online` or `bank_transfer`. Sales made before migration 11 are `cash`. |
+| `bank_id` | TEXT | References `banks(id)`, `ON DELETE RESTRICT`. Set only, and always, for `bank_transfer`. |
 | `created_at` | TEXT | When the sale was completed. |
 
 ### `sale_items`
@@ -178,6 +184,33 @@ The lines of a sale. They belong to the business through `sale_id`. Each line co
 | `discount_amount` | INTEGER | The discount on this line in minor units. |
 | `line_total` | INTEGER | `unit_price` times `quantity`, rounded to the nearest minor unit, minus `discount_amount`. |
 | `position` | INTEGER | Order of the line in the sale. |
+
+### `banks`
+
+Business-owned. The bank accounts customers transfer money to. Banks are archived, never deleted, so old sales keep theirs.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | TEXT | Primary key, UUID. |
+| `business_id` | TEXT | References `businesses(id)`, `ON DELETE RESTRICT`. |
+| `name` | TEXT | Required. Unique per business, ignoring case. |
+| `account_number` | TEXT | Optional. |
+| `is_active` | INTEGER | 0 when archived. Archived banks can't be chosen for new sales. |
+| `created_at`, `updated_at` | TEXT | |
+
+### `balance_adjustments`
+
+Business-owned. Money added to or taken out of the cash, online or a bank balance by hand. Rows are never edited or deleted. A balance is the sum of the sales paid that way plus these adjustments; it is not stored.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | TEXT | Primary key, UUID. |
+| `business_id` | TEXT | References `businesses(id)`, `ON DELETE RESTRICT`. |
+| `method` | TEXT | `cash`, `online` or `bank_transfer`. |
+| `bank_id` | TEXT | References `banks(id)`, `ON DELETE RESTRICT`. Set only, and always, for `bank_transfer`. |
+| `amount` | INTEGER | Minor units. Positive adds money, negative takes it out. Never 0. |
+| `note` | TEXT | Optional. |
+| `created_at` | TEXT | |
 
 ## Identifiers
 
@@ -207,8 +240,11 @@ Every business-owned table has a `business_id` column. Repositories filter every
 | `stock_movements` | `stock_movements_sale_idx (sale_id)` | The stock changes of a sale. |
 | `sales` | `sales_business_number_idx (business_id, sale_number)` unique | One sale number per business. |
 | `sales` | `sales_business_created_idx (business_id, created_at)` | Recent sales and totals for a day. |
+| `sales` | `sales_business_payment_idx (business_id, payment_method, bank_id)` | Totals by payment method and bank. |
 | `sale_items` | `sale_items_sale_idx (sale_id, position)` | The lines of a sale, in order. |
 | `sale_items` | `sale_items_product_idx (product_id)` | Sales of a product. |
+| `banks` | `banks_business_name_idx` unique `(business_id, name COLLATE NOCASE)` | One bank of each name per business. |
+| `balance_adjustments` | `balance_adjustments_business_idx (business_id, created_at)` | Recent adjustments. |
 
 ## Data Integrity
 
@@ -238,6 +274,7 @@ Migrations live in `src/database/migrations/`:
 | 8 | `008_sales.ts` | Adds `sales` and `sale_items`, and `stock_movements.sale_id`, empty for existing movements. |
 | 9 | `009_sale_discounts.ts` | Adds the discount columns to `sales` and `sale_items`. Existing sales have no discount. |
 | 10 | `010_sale_tax.ts` | Adds `sales.tax_rate` and `sales.tax_amount`. Existing sales have no tax. |
+| 11 | `011_sale_payments.ts` | Adds `banks`, `balance_adjustments`, `sales.payment_method` and `sales.bank_id`. Existing sales are recorded as cash. |
 
 How they run (`migrations/index.ts`):
 
