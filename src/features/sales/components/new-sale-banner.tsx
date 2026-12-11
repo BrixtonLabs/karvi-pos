@@ -1,5 +1,5 @@
 import ArrowRight from "lucide-react-native/icons/arrow-right";
-import ScanBarcode from "lucide-react-native/icons/scan-barcode";
+import ShoppingCart from "lucide-react-native/icons/shopping-cart";
 import { StyleSheet, View } from "react-native";
 
 import { AppText, PressableScale } from "@/components/ui";
@@ -7,20 +7,20 @@ import { Radius, Spacing } from "@/constants/spacing";
 import { useThemeColors } from "@/hooks/use-theme-colors";
 import { withAlpha } from "@/lib/color";
 
-export function NewSaleBanner() {
+export function NewSaleBanner({ onPress }: { onPress: () => void }) {
   const colors = useThemeColors();
 
   return (
-    <PressableScale accessibilityRole="button" style={[styles.banner, { backgroundColor: colors.primary }]}>
+    <PressableScale accessibilityRole="button" onPress={onPress} style={[styles.banner, { backgroundColor: colors.primary }]}>
       <View style={[styles.icon, { backgroundColor: withAlpha(colors.onPrimary, 0.2) }]}>
-        <ScanBarcode size={26} color={colors.onPrimary} />
+        <ShoppingCart size={26} color={colors.onPrimary} />
       </View>
       <View style={styles.text}>
         <AppText variant="heading" tone="inverse">
           New sale
         </AppText>
         <AppText variant="caption" style={{ color: withAlpha(colors.onPrimary, 0.85) }}>
-          Open the POS and start checkout
+          Pick products and complete the sale
         </AppText>
       </View>
       <ArrowRight size={22} color={colors.onPrimary} />
