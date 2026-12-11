@@ -3,10 +3,11 @@ import ChevronLeft from "lucide-react-native/icons/chevron-left";
 import CircleAlert from "lucide-react-native/icons/circle-exclamation-point";
 import CircleCheck from "lucide-react-native/icons/circle-check";
 import Plus from "lucide-react-native/icons/plus";
+import Download from "lucide-react-native/icons/download";
 import Share2 from "lucide-react-native/icons/share-2";
 import Undo2 from "lucide-react-native/icons/undo-2";
-import { Fragment } from "react";
-import { Alert, ScrollView, Share, StyleSheet, View } from "react-native";
+import { Fragment, useState } from "react";
+import { Alert, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LoadingSpinner } from "@/components/feedback/loading-spinner";
@@ -25,7 +26,7 @@ import { taxRateLabel } from "@/lib/tax";
 import { useAppStore } from "@/stores/app-store";
 
 import { useSale } from "../hooks/use-sales";
-import { saleReceiptText } from "../receipt";
+import { downloadReceipt, shareReceipt } from "../receipt-pdf";
 
 export function SaleDetailsScreen() {
   const router = useRouter();
@@ -64,12 +65,33 @@ function SaleDetails({ sale, justCompleted, onBack }: { sale: SaleWithItems; jus
   const single = sale.payments.length === 1 ? sale.payments[0] : null;
   const canReturn = sale.items.some((item) => item.returnedQuantity < item.quantity);
 
-  const shareReceipt = async () => {
+  const [busy, setBusy] = useState<"share" | "download" | null>(null);
+  const receiptBusiness = { name: business?.name ?? "Karvi", currency, phone: business?.phone, address: business?.address };
+
+  const share = async () => {
+    if (busy) return;
+    setBusy("share");
     try {
-      await Share.share({ title: `Sale #${sale.saleNumber}`, message: saleReceiptText(sale, { name: business?.name ?? "Karvi", currency }) });
+      await shareReceipt(sale, receiptBusiness);
     } catch (error) {
       console.error("[sales] Failed to share the receipt", error);
       Alert.alert("Couldn't share the receipt", "Please try again.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const download = async () => {
+    if (busy) return;
+    setBusy("download");
+    try {
+      const result = await downloadReceipt(sale, receiptBusiness);
+      if (result.status === "saved") Alert.alert("Receipt saved", `Saved to ${result.folder || "the folder you chose"}.`);
+    } catch (error) {
+      console.error("[sales] Failed to save the receipt", error);
+      Alert.alert("Couldn't save the receipt", "Please try again.");
+    } finally {
+      setBusy(null);
     }
   };
 
@@ -82,7 +104,22 @@ function SaleDetails({ sale, justCompleted, onBack }: { sale: SaleWithItems; jus
         <AppText variant="heading" accessibilityRole="header">
           Sale #{sale.saleNumber}
         </AppText>
-        <IconButton icon={Share2} label="Share receipt" onPress={shareReceipt} />
+        <View style={styles.topBarActions}>
+          {busy === "download" ? (
+            <View style={styles.topBarBusy}>
+              <LoadingSpinner color={colors.primary} />
+            </View>
+          ) : (
+            <IconButton icon={Download} label="Download receipt as PDF" onPress={download} />
+          )}
+          {busy === "share" ? (
+            <View style={styles.topBarBusy}>
+              <LoadingSpinner color={colors.primary} />
+            </View>
+          ) : (
+            <IconButton icon={Share2} label="Share receipt as PDF" onPress={share} />
+          )}
+        </View>
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -252,7 +289,7 @@ function SaleDetails({ sale, justCompleted, onBack }: { sale: SaleWithItems; jus
           </>
         ) : (
           <>
-            <Button label="Share receipt" icon={Share2} variant="soft" size="lg" onPress={shareReceipt} style={styles.flex} />
+            <Button label="Share receipt" icon={Share2} variant="soft" size="lg" loading={busy === "share"} disabled={busy !== null} onPress={share} style={styles.flex} />
             {canReturn && <Button label="Return items" icon={Undo2} size="lg" onPress={startReturn} style={styles.flex} />}
           </>
         )}
@@ -339,6 +376,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xl,
     paddingBottom: Spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  topBarActions: {
+    flexDirection: "row",
+    gap: Spacing.xs,
+  },
+  topBarBusy: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
   },
   returns: {
     gap: Spacing.md,
