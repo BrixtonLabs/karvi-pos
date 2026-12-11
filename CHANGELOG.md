@@ -21,7 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Stock adjustments: add or remove stock for a product with a reason (received, damaged, expired, lost or correction) and an optional note, from the product details screen or the product options sheet. Stock cannot go below zero.
 - Stock history on the product details screen, showing every change with its date, quantity, reason and the stock afterwards. Opening stock is recorded as the first entry. Products with stock history can be archived but not deleted.
 - Low stock alerts: set a low stock level per product. Products at or below it are marked on the product list, which has a new Low stock filter, and the Home dashboard shows the low stock count and the products running low. Shown only when stock tracking and low stock alerts are on for the business.
-- Low stock notifications: the device shows a notification when a stock adjustment takes a product to or below its low stock level, saying how much is left, or that it has run out. Tapping it opens the product. Settings has a new Notifications section to allow them.
+- Low stock notifications: the device shows a notification whenever removing stock leaves a product at or below its low stock level, saying how much is left, or that it has run out. Tapping it opens the product. Settings has a new Notifications section to allow them and send a test notification.
 - Prices stored as whole minor units (for example paisa) to avoid rounding errors.
 - Product options in a bottom sheet.
 - Light, dark and system themes, remembered between launches.

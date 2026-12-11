@@ -106,7 +106,7 @@ Money is handled as integer minor units (for example paisa for NPR) using `src/l
 
 ### Notifications
 
-Karvi has no server, so notifications are local: the app creates them on the device with `expo-notifications`, wrapped by `src/lib/notifications.ts` (a no-op on web). The stock service reports when an adjustment takes a product to or below its low stock level, and the product store then shows a low stock notification if the business has stock tracking and low stock alerts on and the device allows notifications. Because stock only changes inside the app, these appear while the app is in use. Tapping one opens the product through the `url` in the notification data, handled in the root layout.
+Karvi has no server, so notifications are local: the app creates them on the device with `expo-notifications`, wrapped by `src/lib/notifications.ts` (a no-op on web). The stock service reports when an adjustment removes stock and leaves a product at or below its low stock level, and the product store then shows a low stock notification if the business has stock tracking and low stock alerts on and the device allows notifications. Because stock only changes inside the app, these appear while the app is in use. Tapping one opens the product through the `url` in the notification data, handled in the root layout.
 
 ## Offline-First Design
 
