@@ -1,7 +1,7 @@
-import { Colors, type ThemeColors } from "@/constants/colors";
+import { themeColors, type ThemeColors } from "@/constants/colors";
 import { useTheme } from "@/providers/theme-provider";
 
 export function useThemeColors(): ThemeColors {
-  const { colorScheme } = useTheme();
-  return Colors[colorScheme];
+  const { colorTheme, colorScheme } = useTheme();
+  return themeColors(colorTheme, colorScheme);
 }
