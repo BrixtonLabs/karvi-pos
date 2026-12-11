@@ -10,9 +10,10 @@ import { stockMovements } from "./006_stock_movements";
 import { productLowStockLevel } from "./007_product_low_stock_level";
 import { sales } from "./008_sales";
 import { saleDiscounts } from "./009_sale_discounts";
+import { saleTax } from "./010_sale_tax";
 import type { Migration } from "./types";
 
-export const MIGRATIONS: readonly Migration[] = [initialSchema, categoryTemplates, owners, products, productStock, stockMovements, productLowStockLevel, sales, saleDiscounts];
+export const MIGRATIONS: readonly Migration[] = [initialSchema, categoryTemplates, owners, products, productStock, stockMovements, productLowStockLevel, sales, saleDiscounts, saleTax];
 
 export const LATEST_DATABASE_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 
