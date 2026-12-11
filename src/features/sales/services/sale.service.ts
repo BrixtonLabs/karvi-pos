@@ -50,10 +50,6 @@ export class InsufficientStockError extends Error {
   }
 }
 
-export type CompleteSaleOptions = {
-  allowOversell?: boolean;
-};
-
 export type CompletedSale = {
   sale: SaleWithItems;
   lowStock: ProductWithRelations[];
@@ -85,12 +81,7 @@ async function loadSale(db: SqlExecutor, businessId: string, id: string): Promis
   return { ...sale, items: await getSaleItems(db, sale.id) };
 }
 
-export async function completeSale(
-  db: Database,
-  businessId: string,
-  lines: readonly SaleLineInput[],
-  options: CompleteSaleOptions = {},
-): Promise<CompletedSale> {
+export async function completeSale(db: Database, businessId: string, lines: readonly SaleLineInput[]): Promise<CompletedSale> {
   const merged = mergeLines(lines);
 
   return db.transaction(async (tx) => {
@@ -124,7 +115,7 @@ export async function completeSale(
       priced.push({ product, quantity: line.quantity, total, deductsStock });
     }
 
-    if (shortages.length > 0 && !options.allowOversell) throw new InsufficientStockError(shortages);
+    if (shortages.length > 0) throw new InsufficientStockError(shortages);
 
     const sale = await createSale(tx, {
       businessId,

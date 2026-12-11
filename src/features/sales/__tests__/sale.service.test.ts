@@ -5,7 +5,7 @@ import { getProductById } from "@/database/repositories/product.repository";
 import { sumStockMovements } from "@/database/repositories/stock-movement.repository";
 import type { Business } from "@/domain/business";
 import { newProductDefaults, toProductFormInput, type ProductFormInput } from "@/features/products/schemas/product.schema";
-import { addProduct, editProduct, ProductInUseError, removeProduct, setProductArchived } from "@/features/products/services/product.service";
+import { addProduct, editProduct, listProducts, ProductInUseError, removeProduct, setProductArchived } from "@/features/products/services/product.service";
 import { listStockHistory } from "@/features/stock/services/stock.service";
 
 import {
@@ -134,7 +134,7 @@ describe("sale service", () => {
       expect(await stockOf(coke.id)).toBe(2000);
     });
 
-    it("refuses to sell more than is in stock unless told to", async () => {
+    it("refuses to sell more than is in stock", async () => {
       const coke = await addProduct(db, shop.id, productInput({ openingStock: "3", unitId: "unit_bottle" }));
       const rice = await addProduct(db, shop.id, productInput({ name: "Rice", openingStock: "10" }));
       const lines = [
@@ -156,14 +156,28 @@ describe("sale service", () => {
       expect(await stockOf(rice.id)).toBe(10000);
     });
 
-    it("can sell past zero when allowed, and the history still adds up", async () => {
+    it("never takes stock below zero, even across several sales", async () => {
       const coke = await addProduct(db, shop.id, productInput({ openingStock: "3" }));
 
-      const { sale } = await completeSale(db, shop.id, [{ productId: coke.id, quantity: 5000 }], { allowOversell: true });
+      await completeSale(db, shop.id, [{ productId: coke.id, quantity: 2000 }]);
+      await expect(completeSale(db, shop.id, [{ productId: coke.id, quantity: 1001 }])).rejects.toBeInstanceOf(InsufficientStockError);
+      await expect(
+        completeSale(db, shop.id, [
+          { productId: coke.id, quantity: 600 },
+          { productId: coke.id, quantity: 600 },
+        ]),
+      ).rejects.toBeInstanceOf(InsufficientStockError);
 
-      expect(sale.total).toBe(30000);
-      expect(await stockOf(coke.id)).toBe(-2000);
-      expect(await sumStockMovements(db, shop.id, coke.id)).toBe(-2000);
+      expect(await stockOf(coke.id)).toBe(1000);
+      expect(await sumStockMovements(db, shop.id, coke.id)).toBe(1000);
+      expect(await saleCount()).toBe(1);
+    });
+
+    it("refuses to sell a product that is out of stock", async () => {
+      const coke = await addProduct(db, shop.id, productInput({ openingStock: "0" }));
+
+      await expect(completeSale(db, shop.id, [{ productId: coke.id, quantity: 1 }])).rejects.toBeInstanceOf(InsufficientStockError);
+      expect(await stockOf(coke.id)).toBe(0);
     });
 
     it("lets the last unit be sold without asking", async () => {
@@ -187,6 +201,18 @@ describe("sale service", () => {
 
       expect(lowStock.map((p) => [p.name, p.stockQuantity])).toEqual([["Coca-Cola 500ml", 4000]]);
     });
+  });
+
+  it("lists only products that can be sold when asked for those in stock", async () => {
+    await addProduct(db, shop.id, productInput({ name: "In stock", openingStock: "2" }));
+    await addProduct(db, shop.id, productInput({ name: "Out of stock", openingStock: "0" }));
+    await addProduct(db, shop.id, productInput({ name: "Service", trackStock: false }));
+
+    const sellable = await listProducts(db, shop.id, { status: "active", inStock: true });
+    const all = await listProducts(db, shop.id, { status: "active" });
+
+    expect(sellable.items.map((p) => p.name).sort()).toEqual(["In stock", "Service"]);
+    expect(all.items).toHaveLength(3);
   });
 
   describe("prices", () => {

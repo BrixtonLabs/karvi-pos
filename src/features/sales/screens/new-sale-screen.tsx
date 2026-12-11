@@ -28,7 +28,7 @@ import { useAppStore } from "@/stores/app-store";
 import { useCartStore, type CartLine } from "@/stores/cart-store";
 import { useSaleStore } from "@/stores/sale-store";
 
-import { cartLineTotal, cartTotals, exceedsStock } from "../cart-totals";
+import { cartLineTotal, cartTotals, exceedsStock, stockLimit } from "../cart-totals";
 import { QuantityStepper } from "../components/quantity-stepper";
 import { useCartSync } from "../hooks/use-cart";
 import { InsufficientStockError, SaleError, type StockShortage } from "../services/sale.service";
@@ -44,7 +44,7 @@ function shortageMessage(shortages: readonly StockShortage[]) {
     (shortage) =>
       `${shortage.productName}: selling ${withUnit(shortage.requested, shortage.unitSymbol)}, ${withUnit(shortage.available, shortage.unitSymbol)} in stock`,
   );
-  return `${lines.join("\n")}\n\nSelling anyway will take the stock below zero.`;
+  return `${lines.join("\n")}\n\nReduce the quantity or add stock first.`;
 }
 
 export function NewSaleScreen() {
@@ -67,11 +67,17 @@ export function NewSaleScreen() {
   const search = useDebouncedValue(query.trim(), 250);
 
   useCartSync();
-  const { items, error, loading, loadingMore, hasMore, loadMore, refresh } = useProducts({ status: "active", categoryId: null, search });
+  const { items, error, loading, loadingMore, hasMore, loadMore, refresh } = useProducts({
+    status: "active",
+    categoryId: null,
+    search,
+    inStock: stockTrackingEnabled,
+  });
 
   const totals = cartTotals(lines);
   const showCart = reviewing && lines.length > 0;
   const quantities = new Map(lines.map((line) => [line.product.id, line.quantity]));
+  const overStock = lines.some((line) => exceedsStock(line, stockTrackingEnabled));
   const itemsLabel = `${totals.lineCount} item${totals.lineCount === 1 ? "" : "s"}`;
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/sales"));
@@ -82,23 +88,17 @@ export function NewSaleScreen() {
       { text: "Clear", style: "destructive", onPress: clear },
     ]);
 
-  const submit = async (allowOversell: boolean) => {
+  const submit = async () => {
     setSaving(true);
     setSaveError(null);
     try {
-      const { sale } = await complete(
-        lines.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
-        { allowOversell },
-      );
+      const { sale } = await complete(lines.map((line) => ({ productId: line.product.id, quantity: line.quantity })));
       clear();
       router.replace({ pathname: "/sale/[id]", params: { id: sale.id, completed: "1" } });
     } catch (saleError) {
       setSaving(false);
       if (saleError instanceof InsufficientStockError) {
-        Alert.alert("Not enough stock", shortageMessage(saleError.shortages), [
-          { text: "Cancel", style: "cancel" },
-          { text: "Sell anyway", onPress: () => void submit(true) },
-        ]);
+        Alert.alert("Not enough stock", shortageMessage(saleError.shortages));
       } else if (saleError instanceof SaleError) {
         setSaveError(saleError.message);
       } else {
@@ -118,13 +118,23 @@ export function NewSaleScreen() {
       </View>
     );
   } else if (search !== "") {
-    empty = <EmptyState icon={Search} title="No matches" message={`No product matches "${search}".`} />;
+    empty = (
+      <EmptyState
+        icon={Search}
+        title="No matches"
+        message={stockTrackingEnabled ? `No product in stock matches "${search}".` : `No product matches "${search}".`}
+      />
+    );
   } else {
     empty = (
       <EmptyState
         icon={Package}
-        title="No products yet"
-        message="Add a product first, then you can sell it here."
+        title={stockTrackingEnabled ? "Nothing to sell" : "No products yet"}
+        message={
+          stockTrackingEnabled
+            ? "Products appear here when they are in stock. Add a product or add stock to one you have."
+            : "Add a product first, then you can sell it here."
+        }
         actionLabel="Add product"
         onActionPress={() => router.push("/product/new")}
       />
@@ -158,6 +168,7 @@ export function NewSaleScreen() {
               line={line}
               currency={currency}
               short={exceedsStock(line, stockTrackingEnabled)}
+              max={stockLimit(line.product, stockTrackingEnabled)}
               onChange={setQuantity}
               onRemove={remove}
             />
@@ -174,6 +185,7 @@ export function NewSaleScreen() {
               product={item}
               currency={currency}
               showStock={stockTrackingEnabled}
+              max={stockLimit(item, stockTrackingEnabled)}
               quantity={quantities.get(item.id) ?? 0}
               onAdd={add}
               onChange={setQuantity}
@@ -210,6 +222,11 @@ export function NewSaleScreen() {
           { paddingBottom: Math.max(insets.bottom, Spacing.lg), borderTopColor: colors.border, backgroundColor: colors.background },
         ]}
       >
+        {showCart && overStock && !saveError && (
+          <AppText variant="caption" accessibilityRole="alert" style={{ color: colors.warning }}>
+            Some products have less stock than the quantity in the cart. Reduce them to complete the sale.
+          </AppText>
+        )}
         {showCart && saveError && (
           <View
             accessibilityRole="alert"
@@ -233,8 +250,8 @@ export function NewSaleScreen() {
             icon={Check}
             size="lg"
             loading={saving}
-            disabled={saving || !totals.valid}
-            onPress={() => void submit(false)}
+            disabled={saving || !totals.valid || overStock}
+            onPress={() => void submit()}
           />
         ) : (
           <Button label="View cart" icon={ShoppingCart} size="lg" disabled={lines.length === 0} onPress={() => setReviewing(true)} />
@@ -248,13 +265,14 @@ type ProductRowProps = {
   product: ProductWithRelations;
   currency: string;
   showStock: boolean;
+  max: number | undefined;
   quantity: number;
-  onAdd: (product: ProductWithRelations) => void;
+  onAdd: (product: ProductWithRelations, max?: number) => void;
   onChange: (productId: string, quantity: number) => void;
   onRemove: (productId: string) => void;
 };
 
-function ProductRow({ product, currency, showStock, quantity, onAdd, onChange, onRemove }: ProductRowProps) {
+function ProductRow({ product, currency, showStock, max, quantity, onAdd, onChange, onRemove }: ProductRowProps) {
   const colors = useThemeColors();
   const price = formatMoney(product.sellingPrice, currency);
   const tracked = showStock && product.trackStock;
@@ -270,8 +288,9 @@ function ProductRow({ product, currency, showStock, quantity, onAdd, onChange, o
           accessibilityRole="button"
           accessibilityLabel={`${product.name}, ${price}${stock ? `, ${stock}` : ""}`}
           accessibilityHint={inCart ? "Adds one more to the sale" : "Adds to the sale"}
+          disabled={out}
           pressedScale={0.98}
-          onPress={() => onAdd(product)}
+          onPress={() => onAdd(product, max)}
           style={styles.rowMain}
         >
           <ProductThumbnail uri={product.imageUri} size={44} />
@@ -300,11 +319,12 @@ function ProductRow({ product, currency, showStock, quantity, onAdd, onChange, o
         <QuantityStepper
           productName={product.name}
           value={quantity}
+          max={max}
           onChange={(next) => onChange(product.id, next)}
           onRemove={() => onRemove(product.id)}
         />
-      ) : (
-        <IconButton icon={Plus} label={`Add ${product.name} to the sale`} onPress={() => onAdd(product)} />
+      ) : out ? null : (
+        <IconButton icon={Plus} label={`Add ${product.name} to the sale`} onPress={() => onAdd(product, max)} />
       )}
     </View>
   );
@@ -314,11 +334,12 @@ type CartRowProps = {
   line: CartLine;
   currency: string;
   short: boolean;
+  max: number | undefined;
   onChange: (productId: string, quantity: number) => void;
   onRemove: (productId: string) => void;
 };
 
-function CartRow({ line, currency, short, onChange, onRemove }: CartRowProps) {
+function CartRow({ line, currency, short, max, onChange, onRemove }: CartRowProps) {
   const colors = useThemeColors();
   const { product, quantity } = line;
   const amount = cartLineTotal(line);
@@ -348,6 +369,7 @@ function CartRow({ line, currency, short, onChange, onRemove }: CartRowProps) {
         <QuantityStepper
           productName={product.name}
           value={quantity}
+          max={max}
           onChange={(next) => onChange(product.id, next)}
           onRemove={() => onRemove(product.id)}
         />

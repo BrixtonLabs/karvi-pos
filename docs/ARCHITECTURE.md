@@ -106,7 +106,7 @@ Money is handled as integer minor units (for example paisa for NPR) using `src/l
 
 ### Sales
 
-The cart lives in a Zustand store (`src/stores/cart-store.ts`) and is kept in memory only, so it survives moving between screens but not closing the app. It holds product ids and quantities; prices shown in the cart are refreshed from the database when the sale screen opens. Completing a sale goes through `completeSale` in `src/features/sales/services/sale.service.ts`, which reads each product again inside one transaction, prices the lines with `lineTotal` from `src/lib/money.ts`, saves the sale and its lines, reduces stock and writes a `sale` stock movement for each tracked product. It refuses to sell more than is in stock unless the caller passes `allowOversell`, which the screen only does after the person confirms.
+The cart lives in a Zustand store (`src/stores/cart-store.ts`) and is kept in memory only, so it survives moving between screens but not closing the app. It holds product ids and quantities; prices shown in the cart are refreshed from the database when the sale screen opens. Completing a sale goes through `completeSale` in `src/features/sales/services/sale.service.ts`, which reads each product again inside one transaction, prices the lines with `lineTotal` from `src/lib/money.ts`, saves the sale and its lines, reduces stock and writes a `sale` stock movement for each tracked product. It refuses to sell more than is in stock, so stock never goes below zero. The sale screen only lists products that are in stock and caps each quantity at the stock on hand, but the service check is the one that counts.
 
 ### Notifications
 

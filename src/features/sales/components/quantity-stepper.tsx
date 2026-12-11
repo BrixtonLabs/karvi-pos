@@ -14,19 +14,22 @@ import { CART_STEP } from "@/stores/cart-store";
 type QuantityStepperProps = {
   productName: string;
   value: number;
+  max?: number;
   onChange: (quantity: number) => void;
   onRemove: () => void;
 };
 
-export function QuantityStepper({ productName, value, onChange, onRemove }: QuantityStepperProps) {
+export function QuantityStepper({ productName, value, max, onChange, onRemove }: QuantityStepperProps) {
   const colors = useThemeColors();
   const [draft, setDraft] = useState<string | null>(null);
   const removes = value <= CART_STEP;
+  const atMax = max !== undefined && value >= max;
+  const limit = (quantity: number) => (max === undefined ? quantity : Math.min(quantity, max));
 
   const changeText = (text: string) => {
     setDraft(text);
     const quantity = parseQuantity(text);
-    if (quantity !== null && quantity > 0) onChange(quantity);
+    if (quantity !== null && quantity > 0 && limit(quantity) > 0) onChange(limit(quantity));
   };
 
   return (
@@ -58,10 +61,12 @@ export function QuantityStepper({ productName, value, onChange, onRemove }: Quan
         accessibilityLabel={`Increase quantity of ${productName}`}
         hitSlop={6}
         pressedScale={0.9}
-        onPress={() => onChange(value + CART_STEP)}
+        accessibilityState={{ disabled: atMax }}
+        disabled={atMax}
+        onPress={() => onChange(limit(value + CART_STEP))}
         style={styles.button}
       >
-        <Plus size={16} color={colors.primary} />
+        <Plus size={16} color={atMax ? colors.textMuted : colors.primary} />
       </PressableScale>
     </View>
   );

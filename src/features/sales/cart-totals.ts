@@ -25,3 +25,7 @@ export function cartTotals(lines: readonly CartLine[]): CartTotals {
 export function exceedsStock(line: CartLine, stockTrackingEnabled: boolean): boolean {
   return stockTrackingEnabled && line.product.trackStock && line.quantity > line.product.stockQuantity;
 }
+
+export function stockLimit(product: CartLine["product"], stockTrackingEnabled: boolean): number | undefined {
+  return stockTrackingEnabled && product.trackStock ? Math.max(product.stockQuantity, 0) : undefined;
+}

@@ -206,7 +206,7 @@ Every business-owned table has a `business_id` column. Repositories filter every
 
 - Foreign keys are enforced on every connection.
 - `CHECK` constraints keep booleans to 0 or 1, prices non-negative, tax rates within 0 to 100 and SKUs and barcodes non-blank.
-- `stock_quantity` has no `CHECK` constraint. The services only accept an opening stock of zero or more and refuse an adjustment that would take stock below zero. A sale can take it below zero, but only when the person selling confirms it.
+- `stock_quantity` has no `CHECK` constraint. The services only accept an opening stock of zero or more and refuse an adjustment or a sale that would take stock below zero.
 - `stock_movements.reason` has no list of allowed values in the schema. The stock service accepts every reason above except `sale`, which only the sale service writes.
 - Stock is never written directly. The stock service and the sale service update `products.stock_quantity` and insert the matching `stock_movements` row in one transaction.
 - A sale, its lines and its stock changes are written in one transaction. If any line fails, nothing is saved.

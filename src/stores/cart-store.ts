@@ -15,7 +15,7 @@ type CartState = {
   lines: CartLine[];
   bindBusiness: (businessId: string) => void;
   sync: (products: readonly ProductWithRelations[]) => void;
-  add: (product: ProductWithRelations) => void;
+  add: (product: ProductWithRelations, max?: number) => void;
   setQuantity: (productId: string, quantity: number) => void;
   remove: (productId: string) => void;
   clear: () => void;
@@ -42,15 +42,13 @@ export const useCartStore = create<CartState>()((set) => ({
       };
     }),
 
-  add: (product) =>
+  add: (product, max = MAX_QUANTITY) =>
     set((state) => {
       const existing = state.lines.find((line) => line.product.id === product.id);
-      if (!existing) return { lines: [...state.lines, { product, quantity: CART_STEP }] };
-      return {
-        lines: state.lines.map((line) =>
-          line.product.id === product.id ? { product, quantity: clamp(line.quantity + CART_STEP) } : line,
-        ),
-      };
+      const quantity = Math.min(clamp((existing?.quantity ?? 0) + CART_STEP), max);
+      if (quantity <= 0 || quantity === existing?.quantity) return state;
+      if (!existing) return { lines: [...state.lines, { product, quantity }] };
+      return { lines: state.lines.map((line) => (line.product.id === product.id ? { product, quantity } : line)) };
     }),
 
   setQuantity: (productId, quantity) =>

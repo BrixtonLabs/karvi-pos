@@ -2,7 +2,7 @@ import type { ProductWithRelations } from "@/domain/product";
 import { MAX_QUANTITY } from "@/lib/quantity";
 import { useCartStore } from "@/stores/cart-store";
 
-import { cartTotals, exceedsStock } from "../cart-totals";
+import { cartTotals, exceedsStock, stockLimit } from "../cart-totals";
 
 function product(overrides: Partial<ProductWithRelations> = {}): ProductWithRelations {
   return {
@@ -45,6 +45,21 @@ describe("cart store", () => {
     expect(quantities()).toEqual([
       ["p-1", 2000],
       ["p-2", 1000],
+    ]);
+  });
+
+  it("stops adding at the stock limit", () => {
+    cart().add(product(), 2500);
+    cart().add(product(), 2500);
+    cart().add(product(), 2500);
+    cart().add(product(), 2500);
+    expect(quantities()).toEqual([["p-1", 2500]]);
+
+    cart().add(product({ id: "p-2" }), 500);
+    cart().add(product({ id: "p-3" }), 0);
+    expect(quantities()).toEqual([
+      ["p-1", 2500],
+      ["p-2", 500],
     ]);
   });
 
@@ -117,5 +132,12 @@ describe("cart totals", () => {
     expect(exceedsStock({ product: product(), quantity: 3001 }, true)).toBe(true);
     expect(exceedsStock({ product: product(), quantity: 9000 }, false)).toBe(false);
     expect(exceedsStock({ product: product({ trackStock: false }), quantity: 9000 }, true)).toBe(false);
+  });
+
+  it("limits a tracked product to its stock", () => {
+    expect(stockLimit(product(), true)).toBe(3000);
+    expect(stockLimit(product({ stockQuantity: -500 }), true)).toBe(0);
+    expect(stockLimit(product(), false)).toBeUndefined();
+    expect(stockLimit(product({ trackStock: false }), true)).toBeUndefined();
   });
 });
