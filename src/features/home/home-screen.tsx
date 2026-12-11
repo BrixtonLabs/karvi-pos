@@ -1,33 +1,30 @@
 import { useRouter } from "expo-router";
 import Receipt from "lucide-react-native/icons/receipt";
-import TriangleAlert from "lucide-react-native/icons/triangle-exclamation-point";
 
 import { EmptyState, Screen, Section, StatGrid } from "@/components/ui";
 
 import { HomeHeader } from "./components/home-header";
+import { LowStockAlerts } from "./components/low-stock-alerts";
 import { ProfitOverview } from "./components/profit-overview";
 import { QuickActions } from "./components/quick-actions";
-import { HOME_STATS } from "./home-data";
+import { HOME_STATS, lowStockStat } from "./home-data";
+import { useLowStock } from "./hooks/use-low-stock";
 
 export function HomeScreen() {
   const router = useRouter();
+  const lowStock = useLowStock();
+  const stats = lowStock.enabled ? [...HOME_STATS, lowStockStat(lowStock.total)] : HOME_STATS;
 
   return (
     <Screen header={<HomeHeader />}>
-      <StatGrid items={HOME_STATS} />
+      <StatGrid items={stats} />
       <Section title="Quick actions">
         <QuickActions />
       </Section>
       <Section title="Profit overview">
         <ProfitOverview />
       </Section>
-      <Section title="Low-stock alerts" actionLabel="View stock" onActionPress={() => router.navigate("/products")}>
-        <EmptyState
-          icon={TriangleAlert}
-          title="All stocked up"
-          message="Products running low on stock will show up here."
-        />
-      </Section>
+      {lowStock.enabled && <LowStockAlerts products={lowStock.products} total={lowStock.total} error={lowStock.error} />}
       <Section title="Recent transactions" actionLabel="See all" onActionPress={() => router.navigate("/sales")}>
         <EmptyState
           icon={Receipt}

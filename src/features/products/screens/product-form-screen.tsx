@@ -9,6 +9,7 @@ import Hash from "lucide-react-native/icons/hash";
 import Layers from "lucide-react-native/icons/layers";
 import Package from "lucide-react-native/icons/package";
 import Tag from "lucide-react-native/icons/tag";
+import TriangleAlert from "lucide-react-native/icons/triangle-exclamation-point";
 import { useMemo } from "react";
 import { Controller, FormProvider, useForm, useWatch } from "react-hook-form";
 import { StyleSheet, View } from "react-native";
@@ -26,6 +27,8 @@ import {
   type ProductWithRelations,
 } from "@/domain/product";
 import { useCategories } from "@/features/categories/hooks/use-categories";
+import { lowStockAlertsEnabled } from "@/features/stock/low-stock";
+import { prepareLowStockNotifications } from "@/features/stock/low-stock-notifier";
 import { useUnits } from "@/features/units/hooks/use-units";
 import { useThemeColors } from "@/hooks/use-theme-colors";
 import { currencyConfig } from "@/lib/money";
@@ -131,13 +134,10 @@ function ProductForm({ business, product, initialCategoryId = null }: ProductFor
     clearErrors("root");
     const input = getValues();
     try {
-      if (product) {
-        await update(product.id, input);
-        close();
-      } else {
-        const created = await create(input);
-        router.replace({ pathname: "/product/[id]", params: { id: created.id } });
-      }
+      const saved = product ? await update(product.id, input) : await create(input);
+      if (saved.trackStock && saved.lowStockLevel !== null) void prepareLowStockNotifications(business);
+      if (product) close();
+      else router.replace({ pathname: "/product/[id]", params: { id: saved.id } });
     } catch (error) {
       if (error instanceof ProductValidationError) {
         setError(error.field, { message: error.message }, { shouldFocus: true });
@@ -270,6 +270,18 @@ function ProductForm({ business, product, initialCategoryId = null }: ProductFor
                 hint="Optional. How much you have right now."
               />
             ))}
+          {showStock && lowStockAlertsEnabled(business) && (
+            <FormTextField
+              name="lowStockLevel"
+              label="Low stock level"
+              icon={TriangleAlert}
+              suffix={unitSymbol}
+              placeholder="e.g. 5"
+              keyboardType="decimal-pad"
+              inputMode="decimal"
+              hint="Optional. You get a low stock alert when stock reaches this level."
+            />
+          )}
         </EditSection>
 
         <EditSection title="Identification" description="Optional. Must be unique in this business.">

@@ -12,11 +12,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LoadingSpinner } from "@/components/feedback/loading-spinner";
 import { AppText, Button, Card, EmptyState, IconButton } from "@/components/ui";
 import { Radius, Spacing } from "@/constants/spacing";
-import type { ProductWithRelations } from "@/domain/product";
+import { isLowStock, type ProductWithRelations } from "@/domain/product";
 import { StockHistory } from "@/features/stock/components/stock-history";
+import { lowStockAlertsEnabled } from "@/features/stock/low-stock";
 import { useThemeColors } from "@/hooks/use-theme-colors";
 import { withAlpha } from "@/lib/color";
 import { formatMoney } from "@/lib/money";
+import { formatQuantity } from "@/lib/quantity";
 import { useAppStore } from "@/stores/app-store";
 
 import { ProductThumbnail } from "../components/product-thumbnail";
@@ -68,6 +70,14 @@ function ProductDetails({ product, onBack }: { product: ProductWithRelations; on
   const edit = () => router.push({ pathname: "/product/[id]/edit", params: { id: product.id } });
   const adjustStock = () => router.push({ pathname: "/product/[id]/adjust-stock", params: { id: product.id } });
   const stockShown = showsStock(business, product);
+  const alertsShown = stockShown && lowStockAlertsEnabled(business);
+  const low = alertsShown && isLowStock(product);
+  const lowStockLevel =
+    product.lowStockLevel === null
+      ? "Not set"
+      : product.unitSymbol
+        ? `${formatQuantity(product.lowStockLevel)} ${product.unitSymbol}`
+        : formatQuantity(product.lowStockLevel);
 
   const runArchive = async (archived: boolean) => {
     setBusy("archive");
@@ -121,6 +131,7 @@ function ProductDetails({ product, onBack }: { product: ProductWithRelations; on
     ["Selling price", formatMoney(product.sellingPrice, currency)],
     ["Stock tracking", product.trackStock ? "On" : "Off"],
     ...(stockShown ? [["Stock on hand", stockLabel(product)] satisfies [string, string]] : []),
+    ...(alertsShown ? [["Low stock level", lowStockLevel] satisfies [string, string]] : []),
     ["Created", formatDateTime(product.createdAt)],
     ["Last updated", formatDateTime(product.updatedAt)],
   ];
@@ -143,6 +154,13 @@ function ProductDetails({ product, onBack }: { product: ProductWithRelations; on
               <View style={[styles.badge, { backgroundColor: withAlpha(colors.warning, 0.15) }]}>
                 <AppText variant="caption" style={{ color: colors.warning }}>
                   Archived
+                </AppText>
+              </View>
+            )}
+            {low && (
+              <View style={[styles.badge, { backgroundColor: withAlpha(product.stockQuantity > 0 ? colors.warning : colors.danger, 0.15) }]}>
+                <AppText variant="caption" style={{ color: product.stockQuantity > 0 ? colors.warning : colors.danger }}>
+                  {product.stockQuantity > 0 ? "Low stock" : "Out of stock"}
                 </AppText>
               </View>
             )}

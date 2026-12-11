@@ -15,8 +15,11 @@ export const HOME_STATS: readonly StatItem[] = [
   { label: "Today's sales", value: formatCurrency(0), icon: TrendingUp, tone: "primary" },
   { label: "Total orders", value: "0", icon: ReceiptText, tone: "info" },
   { label: "Today's profit", value: formatCurrency(0), icon: Wallet, tone: "success" },
-  { label: "Low stock", value: "0", hint: "products", icon: TriangleAlert, tone: "warning" },
 ];
+
+export function lowStockStat(count: number): StatItem {
+  return { label: "Low stock", value: String(count), hint: count === 1 ? "product" : "products", icon: TriangleAlert, tone: "warning" };
+}
 
 export const HOME_QUICK_ACTIONS: readonly (QuickActionData & { href: Href })[] = [
   { label: "New sale", icon: ShoppingCart, href: "/sales" },
