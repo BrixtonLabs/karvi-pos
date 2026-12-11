@@ -3,8 +3,10 @@ import ChevronLeft from "lucide-react-native/icons/chevron-left";
 import CircleAlert from "lucide-react-native/icons/circle-exclamation-point";
 import CircleCheck from "lucide-react-native/icons/circle-check";
 import Plus from "lucide-react-native/icons/plus";
+import Share2 from "lucide-react-native/icons/share-2";
+import Undo2 from "lucide-react-native/icons/undo-2";
 import { Fragment } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { Alert, ScrollView, Share, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LoadingSpinner } from "@/components/feedback/loading-spinner";
@@ -12,6 +14,7 @@ import { AppText, Button, Card, EmptyState, IconButton } from "@/components/ui";
 import { Radius, Spacing } from "@/constants/spacing";
 import { paymentLabel, PAYMENT_METHOD_LABELS, shortPaymentLabel, type SalePaymentLine } from "@/domain/payment";
 import type { SaleWithItems } from "@/domain/sale";
+import type { SaleReturn } from "@/domain/sale-return";
 import { formatDateTime } from "@/features/products/utils/product-formatters";
 import { useThemeColors } from "@/hooks/use-theme-colors";
 import { withAlpha } from "@/lib/color";
@@ -22,6 +25,7 @@ import { taxRateLabel } from "@/lib/tax";
 import { useAppStore } from "@/stores/app-store";
 
 import { useSale } from "../hooks/use-sales";
+import { saleReceiptText } from "../receipt";
 
 export function SaleDetailsScreen() {
   const router = useRouter();
@@ -54,9 +58,22 @@ function SaleDetails({ sale, justCompleted, onBack }: { sale: SaleWithItems; jus
   const router = useRouter();
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();
-  const currency = useAppStore((state) => state.activeBusiness?.currency ?? "NPR");
+  const business = useAppStore((state) => state.activeBusiness);
+  const currency = business?.currency ?? "NPR";
   const total = formatMoney(sale.total, currency);
   const single = sale.payments.length === 1 ? sale.payments[0] : null;
+  const canReturn = sale.items.some((item) => item.returnedQuantity < item.quantity);
+
+  const shareReceipt = async () => {
+    try {
+      await Share.share({ title: `Sale #${sale.saleNumber}`, message: saleReceiptText(sale, { name: business?.name ?? "Karvi", currency }) });
+    } catch (error) {
+      console.error("[sales] Failed to share the receipt", error);
+      Alert.alert("Couldn't share the receipt", "Please try again.");
+    }
+  };
+
+  const startReturn = () => router.push({ pathname: "/sale/[id]/return", params: { id: sale.id } });
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -65,7 +82,7 @@ function SaleDetails({ sale, justCompleted, onBack }: { sale: SaleWithItems; jus
         <AppText variant="heading" accessibilityRole="header">
           Sale #{sale.saleNumber}
         </AppText>
-        <View style={styles.topBarSpacer} />
+        <IconButton icon={Share2} label="Share receipt" onPress={shareReceipt} />
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -107,6 +124,11 @@ function SaleDetails({ sale, justCompleted, onBack }: { sale: SaleWithItems; jus
                     <AppText variant="caption" tone="secondary">
                       {quantity} × {price}
                     </AppText>
+                    {item.returnedQuantity > 0 && (
+                      <AppText variant="caption" style={{ color: colors.warning }}>
+                        {item.returnedQuantity >= item.quantity ? "Returned" : `${item.unitSymbol ? `${formatQuantity(item.returnedQuantity)} ${item.unitSymbol}` : formatQuantity(item.returnedQuantity)} returned`}
+                      </AppText>
+                    )}
                     {item.discount && (
                       <AppText variant="caption" style={{ color: colors.success }}>
                         Discount ({discountLabel(item.discount, currency)}) − {formatMoney(item.discountAmount, currency)}
@@ -187,6 +209,34 @@ function SaleDetails({ sale, justCompleted, onBack }: { sale: SaleWithItems; jus
             </>
           )}
         </Card>
+
+        {sale.returns.length > 0 && (
+          <View style={styles.returns}>
+            <AppText variant="heading" accessibilityRole="header">
+              Returns
+            </AppText>
+            {sale.returns.map((saleReturn) => (
+              <ReturnCard key={saleReturn.id} saleReturn={saleReturn} currency={currency} />
+            ))}
+            <Card style={styles.list}>
+              <View style={styles.row} accessible accessibilityLabel={`Refunded ${formatMoney(sale.refunded, currency)}`}>
+                <AppText tone="secondary" style={styles.rowText}>
+                  Refunded
+                </AppText>
+                <AppText variant="label" style={{ color: colors.warning }}>
+                  − {formatMoney(sale.refunded, currency)}
+                </AppText>
+              </View>
+              <View style={[styles.divider, { backgroundColor: colors.border }]} />
+              <View style={styles.row} accessible accessibilityLabel={`Net after returns ${formatMoney(sale.total - sale.refunded, currency)}`}>
+                <AppText variant="label" style={styles.rowText}>
+                  Net after returns
+                </AppText>
+                <AppText variant="label">{formatMoney(sale.total - sale.refunded, currency)}</AppText>
+              </View>
+            </Card>
+          </View>
+        )}
       </ScrollView>
 
       <View
@@ -195,10 +245,61 @@ function SaleDetails({ sale, justCompleted, onBack }: { sale: SaleWithItems; jus
           { paddingBottom: Math.max(insets.bottom, Spacing.lg), borderTopColor: colors.border, backgroundColor: colors.background },
         ]}
       >
-        <Button label="Done" variant="soft" size="lg" onPress={onBack} style={styles.flex} />
-        <Button label="New sale" icon={Plus} size="lg" onPress={() => router.replace("/sale/new")} style={styles.flex} />
+        {justCompleted ? (
+          <>
+            <Button label="Done" variant="soft" size="lg" onPress={onBack} style={styles.flex} />
+            <Button label="New sale" icon={Plus} size="lg" onPress={() => router.replace("/sale/new")} style={styles.flex} />
+          </>
+        ) : (
+          <>
+            <Button label="Share receipt" icon={Share2} variant="soft" size="lg" onPress={shareReceipt} style={styles.flex} />
+            {canReturn && <Button label="Return items" icon={Undo2} size="lg" onPress={startReturn} style={styles.flex} />}
+          </>
+        )}
       </View>
     </View>
+  );
+}
+
+function ReturnCard({ saleReturn, currency }: { saleReturn: SaleReturn; currency: string }) {
+  const colors = useThemeColors();
+  const refund = formatMoney(saleReturn.refundAmount, currency);
+  const by = paymentLabel({ method: saleReturn.refundMethod, wallet: saleReturn.wallet, bankName: saleReturn.bankName });
+
+  return (
+    <Card style={styles.list}>
+      <View style={styles.row} accessible accessibilityLabel={`Return ${saleReturn.returnNumber}, ${formatDateTime(saleReturn.createdAt)}, refunded ${refund} by ${by}`}>
+        <View style={styles.rowText}>
+          <AppText variant="label">Return #{saleReturn.returnNumber}</AppText>
+          <AppText variant="caption" tone="secondary">
+            {formatDateTime(saleReturn.createdAt)}
+          </AppText>
+        </View>
+        <View style={styles.paidBy}>
+          <AppText variant="label" style={[styles.alignEnd, { color: colors.warning }]}>
+            − {refund}
+          </AppText>
+          <AppText variant="caption" tone="secondary" style={styles.alignEnd}>
+            {by}
+          </AppText>
+        </View>
+      </View>
+      {saleReturn.items.map((item) => (
+        <View key={item.id} style={styles.returnItem}>
+          <AppText variant="caption" tone="secondary" style={styles.rowText} numberOfLines={2}>
+            {item.productName} × {item.unitSymbol ? `${formatQuantity(item.quantity)} ${item.unitSymbol}` : formatQuantity(item.quantity)}
+          </AppText>
+          <AppText variant="caption" tone="secondary">
+            {formatMoney(item.amount, currency)}
+          </AppText>
+        </View>
+      ))}
+      {saleReturn.note && (
+        <AppText variant="caption" tone="secondary" style={styles.returnNote}>
+          “{saleReturn.note}”
+        </AppText>
+      )}
+    </Card>
   );
 }
 
@@ -239,8 +340,16 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  topBarSpacer: {
-    width: 44,
+  returns: {
+    gap: Spacing.md,
+  },
+  returnItem: {
+    flexDirection: "row",
+    gap: Spacing.md,
+    paddingBottom: Spacing.sm,
+  },
+  returnNote: {
+    paddingBottom: Spacing.md,
   },
   content: {
     padding: Spacing.xl,
