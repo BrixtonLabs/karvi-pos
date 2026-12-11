@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 
 import { getDatabase } from "@/database/db";
+import { NO_PAYMENT_TOTALS, type PaymentTotals } from "@/domain/payment";
 import type { Sale, SalesSummary, SaleWithItems } from "@/domain/sale";
+import { summarizePayments } from "@/features/payments/services/balance.service";
 import { useAppStore } from "@/stores/app-store";
 import { useSaleStore } from "@/stores/sale-store";
 
@@ -12,12 +14,13 @@ export const RECENT_SALES_LIMIT = 10;
 type OverviewState = {
   key: string;
   today: SalesSummary;
+  payments: PaymentTotals;
   recent: Sale[];
   error: string | null;
 };
 
 const NO_SALES: SalesSummary = { count: 0, total: 0, discount: 0, tax: 0 };
-const EMPTY: OverviewState = { key: "", today: NO_SALES, recent: [], error: null };
+const EMPTY: OverviewState = { key: "", today: NO_SALES, payments: NO_PAYMENT_TOTALS, recent: [], error: null };
 
 function messageOf(error: unknown) {
   return error instanceof Error ? error.message : String(error);
@@ -35,11 +38,13 @@ export function useSalesOverview() {
     (async () => {
       try {
         const db = await getDatabase();
-        const [today, page] = await Promise.all([
-          summarizeSales(db, businessId, dayRange()),
+        const range = dayRange();
+        const [today, payments, page] = await Promise.all([
+          summarizeSales(db, businessId, range),
+          summarizePayments(db, businessId, range),
           listSales(db, businessId, { limit: RECENT_SALES_LIMIT }),
         ]);
-        if (!cancelled) setState({ key, today, recent: page.items, error: null });
+        if (!cancelled) setState({ key, today, payments, recent: page.items, error: null });
       } catch (error) {
         if (!cancelled) setState({ ...EMPTY, key, error: messageOf(error) });
       }
@@ -50,7 +55,7 @@ export function useSalesOverview() {
   }, [key, businessId]);
 
   const current = state.key.startsWith(`${businessId}:`) ? state : EMPTY;
-  return { today: current.today, recent: current.recent, error: current.error, loading: state.key !== key && current.recent.length === 0 };
+  return { today: current.today, payments: current.payments, recent: current.recent, error: current.error, loading: state.key !== key && current.recent.length === 0 };
 }
 
 type SaleState = {
