@@ -43,7 +43,7 @@ Key-value settings for the app itself.
 | `key` | TEXT | Primary key. |
 | `value` | TEXT | |
 
-Keys in use: `database_version`, `seed_version`, `onboarding_completed`, `active_business_id`.
+Keys in use: `database_version`, `seed_version`, `onboarding_completed`, `active_business_id`, `receipt_folder_uri` (the folder the user allowed for saving receipts on Android).
 
 ### `owners`
 
