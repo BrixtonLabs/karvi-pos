@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LoadingSpinner } from "@/components/feedback/loading-spinner";
 import { AppText, Button, Card, EmptyState, IconButton, PressableScale, SearchField } from "@/components/ui";
 import { Radius, Spacing } from "@/constants/spacing";
-import type { SalePayment } from "@/domain/payment";
+import type { SalePaymentInput } from "@/domain/payment";
 import type { ProductWithRelations } from "@/domain/product";
 import { ProductThumbnail } from "@/features/products/components/product-thumbnail";
 import { useProducts } from "@/features/products/hooks/use-products";
@@ -100,13 +100,13 @@ export function NewSaleScreen() {
       { text: "Clear", style: "destructive", onPress: clear },
     ]);
 
-  const submit = async (payment: SalePayment) => {
+  const submit = async (payments: SalePaymentInput[]) => {
     setSaving(true);
     setSaveError(null);
     try {
       const { sale } = await complete(
         lines.map((line) => ({ productId: line.product.id, quantity: line.quantity, discount: line.discount })),
-        { discount: saleDiscount, payment },
+        { discount: saleDiscount, payments },
       );
       clear();
       router.replace({ pathname: "/sale/[id]", params: { id: sale.id, completed: "1" } });
@@ -332,7 +332,7 @@ export function NewSaleScreen() {
           total={totals.total}
           currency={currency}
           saving={saving}
-          onSubmit={(payment) => void submit(payment)}
+          onSubmit={(payments) => void submit(payments)}
           onAddBank={() => {
             setPaying(false);
             router.push("/banks/new");
