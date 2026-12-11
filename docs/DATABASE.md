@@ -11,7 +11,7 @@ On every launch the app:
 
 ## Tables
 
-The schema below is the result of migrations 1 to 11.
+The schema below is the result of migrations 1 to 12.
 
 ```
 owners ──< businesses ──< categories >── category_templates
@@ -279,6 +279,7 @@ Migrations live in `src/database/migrations/`:
 | 9 | `009_sale_discounts.ts` | Adds the discount columns to `sales` and `sale_items`. Existing sales have no discount. |
 | 10 | `010_sale_tax.ts` | Adds `sales.tax_rate` and `sales.tax_amount`. Existing sales have no tax. |
 | 11 | `011_sale_payments.ts` | Adds `banks`, `balance_adjustments`, `sales.payment_method`, `sales.wallet` and `sales.bank_id`. Existing sales are recorded as cash. |
+| 12 | `012_payment_wallets.ts` | Repairs databases that ran an earlier development version of migration 11, which had an `online` method instead of wallets: rebuilds `sales` and `balance_adjustments`, turns `online` into eSewa and lets two accounts share a bank name. Does nothing on other databases. |
 
 How they run (`migrations/index.ts`):
 
@@ -293,6 +294,8 @@ How they run (`migrations/index.ts`):
 3. Add any new table to `dropAllTables` in `initialize.ts` (used only by the developer reset).
 4. Add a test in `src/database/__tests__/` that builds a database at the previous version with realistic data, runs the migration and checks the data survived. See `migration-003.test.ts`.
 5. Update this document.
+
+SQLite can't change a column's `CHECK` constraint in place, so a migration that has to rebuild a table sets `rebuildsTables: true`. The runner then turns foreign keys off around that migration, as SQLite requires for a rebuild, and runs `PRAGMA foreign_key_check` before committing, so a rebuild that breaks a reference is rolled back.
 
 ### Safe Migration Practices
 
