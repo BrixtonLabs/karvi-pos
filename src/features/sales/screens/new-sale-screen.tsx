@@ -1,0 +1,450 @@
+import { useRouter } from "expo-router";
+import Check from "lucide-react-native/icons/check";
+import ChevronLeft from "lucide-react-native/icons/chevron-left";
+import CircleAlert from "lucide-react-native/icons/circle-exclamation-point";
+import Package from "lucide-react-native/icons/package";
+import Plus from "lucide-react-native/icons/plus";
+import Search from "lucide-react-native/icons/search";
+import ShoppingCart from "lucide-react-native/icons/shopping-cart";
+import Trash2 from "lucide-react-native/icons/trash-2";
+import X from "lucide-react-native/icons/x";
+import { useState } from "react";
+import { Alert, FlatList, KeyboardAvoidingView, ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { LoadingSpinner } from "@/components/feedback/loading-spinner";
+import { AppText, Button, Card, EmptyState, IconButton, PressableScale, SearchField } from "@/components/ui";
+import { Radius, Spacing } from "@/constants/spacing";
+import type { ProductWithRelations } from "@/domain/product";
+import { ProductThumbnail } from "@/features/products/components/product-thumbnail";
+import { useProducts } from "@/features/products/hooks/use-products";
+import { stockLabel } from "@/features/products/utils/product-formatters";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useThemeColors } from "@/hooks/use-theme-colors";
+import { withAlpha } from "@/lib/color";
+import { formatMoney } from "@/lib/money";
+import { formatQuantity } from "@/lib/quantity";
+import { useAppStore } from "@/stores/app-store";
+import { useCartStore, type CartLine } from "@/stores/cart-store";
+import { useSaleStore } from "@/stores/sale-store";
+
+import { cartLineTotal, cartTotals, exceedsStock } from "../cart-totals";
+import { QuantityStepper } from "../components/quantity-stepper";
+import { useCartSync } from "../hooks/use-cart";
+import { InsufficientStockError, SaleError, type StockShortage } from "../services/sale.service";
+
+const SAVE_ERROR = "We couldn't save this sale. Please try again.";
+
+function withUnit(quantity: number, unitSymbol: string | null) {
+  return unitSymbol ? `${formatQuantity(quantity)} ${unitSymbol}` : formatQuantity(quantity);
+}
+
+function shortageMessage(shortages: readonly StockShortage[]) {
+  const lines = shortages.map(
+    (shortage) =>
+      `${shortage.productName}: selling ${withUnit(shortage.requested, shortage.unitSymbol)}, ${withUnit(shortage.available, shortage.unitSymbol)} in stock`,
+  );
+  return `${lines.join("\n")}\n\nSelling anyway will take the stock below zero.`;
+}
+
+export function NewSaleScreen() {
+  const router = useRouter();
+  const colors = useThemeColors();
+  const insets = useSafeAreaInsets();
+  const currency = useAppStore((state) => state.activeBusiness?.currency ?? "NPR");
+  const stockTrackingEnabled = useAppStore((state) => state.activeBusiness?.stockTrackingEnabled ?? false);
+  const lines = useCartStore((state) => state.lines);
+  const add = useCartStore((state) => state.add);
+  const setQuantity = useCartStore((state) => state.setQuantity);
+  const remove = useCartStore((state) => state.remove);
+  const clear = useCartStore((state) => state.clear);
+  const complete = useSaleStore((state) => state.complete);
+
+  const [reviewing, setReviewing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const search = useDebouncedValue(query.trim(), 250);
+
+  useCartSync();
+  const { items, error, loading, loadingMore, hasMore, loadMore, refresh } = useProducts({ status: "active", categoryId: null, search });
+
+  const totals = cartTotals(lines);
+  const showCart = reviewing && lines.length > 0;
+  const quantities = new Map(lines.map((line) => [line.product.id, line.quantity]));
+  const itemsLabel = `${totals.lineCount} item${totals.lineCount === 1 ? "" : "s"}`;
+
+  const close = () => (router.canGoBack() ? router.back() : router.replace("/sales"));
+
+  const confirmClear = () =>
+    Alert.alert("Clear this sale?", "All products will be removed from the cart.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Clear", style: "destructive", onPress: clear },
+    ]);
+
+  const submit = async (allowOversell: boolean) => {
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const { sale } = await complete(
+        lines.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
+        { allowOversell },
+      );
+      clear();
+      router.replace({ pathname: "/sale/[id]", params: { id: sale.id, completed: "1" } });
+    } catch (saleError) {
+      setSaving(false);
+      if (saleError instanceof InsufficientStockError) {
+        Alert.alert("Not enough stock", shortageMessage(saleError.shortages), [
+          { text: "Cancel", style: "cancel" },
+          { text: "Sell anyway", onPress: () => void submit(true) },
+        ]);
+      } else if (saleError instanceof SaleError) {
+        setSaveError(saleError.message);
+      } else {
+        console.error("[sales] Failed to complete the sale", saleError);
+        setSaveError(SAVE_ERROR);
+      }
+    }
+  };
+
+  let empty;
+  if (error) {
+    empty = <EmptyState icon={CircleAlert} title="Couldn't load products" message={error} actionLabel="Try again" onActionPress={refresh} />;
+  } else if (loading) {
+    empty = (
+      <View style={styles.loading}>
+        <LoadingSpinner color={colors.primary} />
+      </View>
+    );
+  } else if (search !== "") {
+    empty = <EmptyState icon={Search} title="No matches" message={`No product matches "${search}".`} />;
+  } else {
+    empty = (
+      <EmptyState
+        icon={Package}
+        title="No products yet"
+        message="Add a product first, then you can sell it here."
+        actionLabel="Add product"
+        onActionPress={() => router.push("/product/new")}
+      />
+    );
+  }
+
+  return (
+    <KeyboardAvoidingView behavior="padding" style={[styles.root, { backgroundColor: colors.background }]}>
+      <View style={[styles.topBar, { paddingTop: insets.top + Spacing.md, borderBottomColor: colors.border }]}>
+        {showCart ? (
+          <IconButton icon={ChevronLeft} label="Back to products" onPress={() => setReviewing(false)} />
+        ) : (
+          <IconButton icon={X} label="Close" onPress={close} />
+        )}
+        <AppText variant="heading" accessibilityRole="header">
+          {showCart ? "Cart" : "New sale"}
+        </AppText>
+        {lines.length > 0 ? <IconButton icon={Trash2} label="Clear the cart" onPress={confirmClear} /> : <View style={styles.topBarSpacer} />}
+      </View>
+
+      {showCart ? (
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}
+        >
+          {lines.map((line) => (
+            <CartRow
+              key={line.product.id}
+              line={line}
+              currency={currency}
+              short={exceedsStock(line, stockTrackingEnabled)}
+              onChange={setQuantity}
+              onRemove={remove}
+            />
+          ))}
+          <Button label="Add more products" icon={Plus} variant="soft" onPress={() => setReviewing(false)} />
+        </ScrollView>
+      ) : (
+        <FlatList
+          data={items}
+          extraData={lines}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item }) => (
+            <ProductRow
+              product={item}
+              currency={currency}
+              showStock={stockTrackingEnabled}
+              quantity={quantities.get(item.id) ?? 0}
+              onAdd={add}
+              onChange={setQuantity}
+              onRemove={remove}
+            />
+          )}
+          ListHeaderComponent={
+            <View style={styles.search}>
+              <SearchField placeholder="Search by name, SKU or barcode" value={query} onChangeText={setQuery} />
+            </View>
+          }
+          ListEmptyComponent={empty}
+          ListFooterComponent={
+            loadingMore ? (
+              <View style={styles.loading}>
+                <LoadingSpinner color={colors.primary} />
+              </View>
+            ) : undefined
+          }
+          ItemSeparatorComponent={Separator}
+          contentContainerStyle={styles.listContent}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}
+          onEndReached={hasMore ? loadMore : undefined}
+          onEndReachedThreshold={0.4}
+          accessibilityLabel="Products to sell"
+        />
+      )}
+
+      <View
+        style={[
+          styles.footer,
+          { paddingBottom: Math.max(insets.bottom, Spacing.lg), borderTopColor: colors.border, backgroundColor: colors.background },
+        ]}
+      >
+        {showCart && saveError && (
+          <View
+            accessibilityRole="alert"
+            style={[styles.error, { backgroundColor: withAlpha(colors.danger, 0.1), borderColor: withAlpha(colors.danger, 0.3) }]}
+          >
+            <CircleAlert size={18} color={colors.danger} />
+            <AppText variant="caption" style={[styles.errorText, { color: colors.danger }]}>
+              {saveError}
+            </AppText>
+          </View>
+        )}
+        <View accessible accessibilityLabel={`Total ${formatMoney(totals.total, currency)}, ${itemsLabel}`}>
+          <AppText variant="caption" tone="secondary">
+            Total · {itemsLabel}
+          </AppText>
+          <AppText variant="title">{totals.valid ? formatMoney(totals.total, currency) : "Too large"}</AppText>
+        </View>
+        {showCart ? (
+          <Button
+            label={saving ? "Saving…" : "Complete sale"}
+            icon={Check}
+            size="lg"
+            loading={saving}
+            disabled={saving || !totals.valid}
+            onPress={() => void submit(false)}
+          />
+        ) : (
+          <Button label="View cart" icon={ShoppingCart} size="lg" disabled={lines.length === 0} onPress={() => setReviewing(true)} />
+        )}
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+type ProductRowProps = {
+  product: ProductWithRelations;
+  currency: string;
+  showStock: boolean;
+  quantity: number;
+  onAdd: (product: ProductWithRelations) => void;
+  onChange: (productId: string, quantity: number) => void;
+  onRemove: (productId: string) => void;
+};
+
+function ProductRow({ product, currency, showStock, quantity, onAdd, onChange, onRemove }: ProductRowProps) {
+  const colors = useThemeColors();
+  const price = formatMoney(product.sellingPrice, currency);
+  const tracked = showStock && product.trackStock;
+  const out = tracked && product.stockQuantity <= 0;
+  const short = tracked && !out && quantity > product.stockQuantity;
+  const stock = tracked ? (out ? "Out of stock" : short ? `Only ${stockLabel(product)} in stock` : `${stockLabel(product)} in stock`) : null;
+  const inCart = quantity > 0;
+
+  return (
+    <View style={[styles.row, { backgroundColor: colors.surface, borderColor: inCart ? colors.primary : colors.border }]}>
+      <View style={styles.rowSlot}>
+        <PressableScale
+          accessibilityRole="button"
+          accessibilityLabel={`${product.name}, ${price}${stock ? `, ${stock}` : ""}`}
+          accessibilityHint={inCart ? "Adds one more to the sale" : "Adds to the sale"}
+          pressedScale={0.98}
+          onPress={() => onAdd(product)}
+          style={styles.rowMain}
+        >
+          <ProductThumbnail uri={product.imageUri} size={44} />
+          <View style={styles.rowText}>
+            <AppText variant="label" numberOfLines={1}>
+              {product.name}
+            </AppText>
+            <AppText variant="caption" tone="primary" numberOfLines={1}>
+              {price}
+              {product.unitSymbol ? ` / ${product.unitSymbol}` : ""}
+            </AppText>
+            {stock && (
+              <AppText
+                variant="caption"
+                tone="secondary"
+                numberOfLines={1}
+                style={out ? { color: colors.danger } : short ? { color: colors.warning } : undefined}
+              >
+                {stock}
+              </AppText>
+            )}
+          </View>
+        </PressableScale>
+      </View>
+      {inCart ? (
+        <QuantityStepper
+          productName={product.name}
+          value={quantity}
+          onChange={(next) => onChange(product.id, next)}
+          onRemove={() => onRemove(product.id)}
+        />
+      ) : (
+        <IconButton icon={Plus} label={`Add ${product.name} to the sale`} onPress={() => onAdd(product)} />
+      )}
+    </View>
+  );
+}
+
+type CartRowProps = {
+  line: CartLine;
+  currency: string;
+  short: boolean;
+  onChange: (productId: string, quantity: number) => void;
+  onRemove: (productId: string) => void;
+};
+
+function CartRow({ line, currency, short, onChange, onRemove }: CartRowProps) {
+  const colors = useThemeColors();
+  const { product, quantity } = line;
+  const amount = cartLineTotal(line);
+
+  return (
+    <Card style={styles.cartRow}>
+      <View style={styles.cartTop}>
+        <View style={styles.rowText}>
+          <AppText variant="label" numberOfLines={2}>
+            {product.name}
+          </AppText>
+          <AppText variant="caption" tone="secondary">
+            {formatMoney(product.sellingPrice, currency)}
+            {product.unitSymbol ? ` / ${product.unitSymbol}` : ""}
+          </AppText>
+        </View>
+        <AppText variant="label">{amount === null ? "Too large" : formatMoney(amount, currency)}</AppText>
+      </View>
+      <View style={styles.cartBottom}>
+        <View style={styles.rowText}>
+          {short && (
+            <AppText variant="caption" style={{ color: colors.warning }}>
+              {product.stockQuantity > 0 ? `Only ${stockLabel(product)} in stock` : "Out of stock"}
+            </AppText>
+          )}
+        </View>
+        <QuantityStepper
+          productName={product.name}
+          value={quantity}
+          onChange={(next) => onChange(product.id, next)}
+          onRemove={() => onRemove(product.id)}
+        />
+      </View>
+    </Card>
+  );
+}
+
+function Separator() {
+  return <View style={styles.separator} />;
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+  topBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: Spacing.xl,
+    paddingBottom: Spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  topBarSpacer: {
+    width: 44,
+  },
+  content: {
+    padding: Spacing.xl,
+    gap: Spacing.sm,
+  },
+  listContent: {
+    padding: Spacing.xl,
+  },
+  search: {
+    marginBottom: Spacing.md,
+  },
+  separator: {
+    height: Spacing.sm,
+  },
+  loading: {
+    alignItems: "center",
+    paddingVertical: Spacing.xxl,
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    borderRadius: Radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: Spacing.md,
+  },
+  rowSlot: {
+    flex: 1,
+    minWidth: 0,
+  },
+  rowMain: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+    paddingVertical: Spacing.md,
+  },
+  rowText: {
+    flex: 1,
+    minWidth: 0,
+    gap: Spacing.xxs,
+  },
+  cartRow: {
+    gap: Spacing.md,
+  },
+  cartTop: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: Spacing.md,
+  },
+  cartBottom: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: Spacing.md,
+  },
+  footer: {
+    gap: Spacing.md,
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  error: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    borderRadius: Radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: Spacing.md,
+  },
+  errorText: {
+    flex: 1,
+  },
+});
