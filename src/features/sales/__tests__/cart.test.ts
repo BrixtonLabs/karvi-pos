@@ -2,7 +2,7 @@ import type { ProductWithRelations } from "@/domain/product";
 import { MAX_QUANTITY } from "@/lib/quantity";
 import { useCartStore } from "@/stores/cart-store";
 
-import { cartTotals, exceedsStock, stockLimit } from "../cart-totals";
+import { cartLineAmounts, cartTotals, exceedsStock, stockLimit } from "../cart-totals";
 
 function product(overrides: Partial<ProductWithRelations> = {}): ProductWithRelations {
   return {
@@ -35,7 +35,7 @@ const cart = () => useCartStore.getState();
 const quantities = () => cart().lines.map((line) => [line.product.id, line.quantity]);
 
 describe("cart store", () => {
-  beforeEach(() => useCartStore.setState({ businessId: null, lines: [] }));
+  beforeEach(() => useCartStore.setState({ businessId: null, lines: [], discount: null }));
 
   it("adds a product once and counts up when it is added again", () => {
     cart().add(product());
@@ -88,6 +88,33 @@ describe("cart store", () => {
     expect(cart().lines).toEqual([]);
   });
 
+  it("keeps discounts on lines and on the sale, and drops them with the cart", () => {
+    cart().add(product());
+    cart().add(product({ id: "p-2" }));
+    cart().setLineDiscount("p-1", { type: "percent", value: 1000 });
+    cart().setDiscount({ type: "amount", value: 500 });
+    cart().add(product());
+    cart().setQuantity("p-1", 3000);
+    cart().sync([product({ sellingPrice: 7000 }), product({ id: "p-2" })]);
+
+    expect(cart().lines[0]).toMatchObject({ quantity: 3000, discount: { type: "percent", value: 1000 } });
+    expect(cart().lines[1].discount).toBeNull();
+    expect(cart().discount).toEqual({ type: "amount", value: 500 });
+
+    cart().setLineDiscount("p-1", null);
+    expect(cart().lines[0].discount).toBeNull();
+
+    cart().remove("p-1");
+    expect(cart().discount).toEqual({ type: "amount", value: 500 });
+    cart().remove("p-2");
+    expect(cart().discount).toBeNull();
+
+    cart().add(product());
+    cart().setDiscount({ type: "amount", value: 500 });
+    cart().clear();
+    expect(cart().discount).toBeNull();
+  });
+
   it("empties the cart when the business changes", () => {
     cart().bindBusiness("biz-1");
     cart().add(product());
@@ -114,24 +141,52 @@ describe("cart store", () => {
 describe("cart totals", () => {
   it("adds up the lines", () => {
     const lines = [
-      { product: product(), quantity: 2000 },
-      { product: product({ id: "p-2", sellingPrice: 9550 }), quantity: 1500 },
+      { product: product(), quantity: 2000, discount: null },
+      { product: product({ id: "p-2", sellingPrice: 9550 }), quantity: 1500, discount: null },
     ];
 
-    expect(cartTotals(lines)).toEqual({ lineCount: 2, total: 26325, valid: true });
-    expect(cartTotals([])).toEqual({ lineCount: 0, total: 0, valid: true });
+    expect(cartTotals(lines)).toEqual({ lineCount: 2, subtotal: 26325, lineDiscounts: 0, discount: 0, total: 26325, valid: true });
+    expect(cartTotals([])).toEqual({ lineCount: 0, subtotal: 0, lineDiscounts: 0, discount: 0, total: 0, valid: true });
   });
 
   it("flags a cart with an amount that is too large", () => {
-    const lines = [{ product: product({ sellingPrice: 99_999_999_999_900 }), quantity: 5000 }];
+    const lines = [{ product: product({ sellingPrice: 99_999_999_999_900 }), quantity: 5000, discount: null }];
     expect(cartTotals(lines).valid).toBe(false);
   });
 
+  it("takes line discounts off before the sale discount", () => {
+    const lines = [
+      { product: product(), quantity: 2000, discount: { type: "amount" as const, value: 2000 } },
+      { product: product({ id: "p-2", sellingPrice: 10000 }), quantity: 1000, discount: { type: "percent" as const, value: 1000 } },
+    ];
+
+    expect(cartLineAmounts(lines[0])).toEqual({ gross: 12000, discount: 2000, total: 10000 });
+    expect(cartLineAmounts(lines[1])).toEqual({ gross: 10000, discount: 1000, total: 9000 });
+    expect(cartTotals(lines, { type: "percent", value: 1000 })).toEqual({
+      lineCount: 2,
+      subtotal: 19000,
+      lineDiscounts: 3000,
+      discount: 1900,
+      total: 17100,
+      valid: true,
+    });
+  });
+
+  it("flags a discount that is larger than what it applies to", () => {
+    const line = { product: product(), quantity: 1000, discount: { type: "amount" as const, value: 6001 } };
+    expect(cartLineAmounts(line)).toEqual({ gross: 6000, discount: null, total: null });
+    expect(cartTotals([line]).valid).toBe(false);
+
+    const plain = [{ product: product(), quantity: 1000, discount: null }];
+    expect(cartTotals(plain, { type: "amount", value: 6001 })).toMatchObject({ discount: null, total: 6000, valid: false });
+    expect(cartTotals(plain, { type: "amount", value: 6000 })).toMatchObject({ discount: 6000, total: 0, valid: true });
+  });
+
   it("knows when a line asks for more than is in stock", () => {
-    expect(exceedsStock({ product: product(), quantity: 3000 }, true)).toBe(false);
-    expect(exceedsStock({ product: product(), quantity: 3001 }, true)).toBe(true);
-    expect(exceedsStock({ product: product(), quantity: 9000 }, false)).toBe(false);
-    expect(exceedsStock({ product: product({ trackStock: false }), quantity: 9000 }, true)).toBe(false);
+    expect(exceedsStock({ product: product(), quantity: 3000, discount: null }, true)).toBe(false);
+    expect(exceedsStock({ product: product(), quantity: 3001, discount: null }, true)).toBe(true);
+    expect(exceedsStock({ product: product(), quantity: 9000, discount: null }, false)).toBe(false);
+    expect(exceedsStock({ product: product({ trackStock: false }), quantity: 9000, discount: null }, true)).toBe(false);
   });
 
   it("limits a tracked product to its stock", () => {
