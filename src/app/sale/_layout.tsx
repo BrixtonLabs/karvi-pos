@@ -8,7 +8,9 @@ export default function SaleLayout() {
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
       <Stack.Screen name="new" />
-      <Stack.Screen name="[id]" />
+      <Stack.Screen name="history" />
+      <Stack.Screen name="[id]/index" />
+      <Stack.Screen name="[id]/return" options={{ presentation: "modal" }} />
     </Stack>
   );
 }
