@@ -33,7 +33,7 @@ It is designed for small shops such as grocery and general stores, pharmacies, c
 - **Onboarding**: choose a business type, enter business and owner details, and set preferences for tax, stock tracking and low stock alerts.
 - **Business profile**: edit business details and the owner's personal information.
 - **Categories**: ready-made categories for the chosen business type, plus custom categories with icons and colours. Archive and restore.
-- **Units of measure**: fifteen built-in units, from pieces and dozens to kilograms, litres and cartons.
+- **Units of measure**: fifteen built-in units, from pieces and dozens to kilograms, litres and cartons, plus custom units such as strips or bundles. Archive and restore.
 - **Products**: add, edit, view, archive, restore and delete products, with cost and selling prices, SKU, barcode, category and unit. Search by name, SKU or barcode, and filter by status and category.
 - **Themes**: light, dark or follow the system.
 

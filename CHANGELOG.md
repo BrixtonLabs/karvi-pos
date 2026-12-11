@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Default categories created from templates for the selected business type.
 - Category management: create, edit, archive and restore categories with an icon and colour.
 - Fifteen default units of measure, such as piece, kilogram, litre and box.
+- Custom units of measure: a Units screen under the More tab lists built-in and custom units. Add, edit, archive, restore and delete your own units with a name, symbol and unit type. Built-in units are read-only, and a unit that products use cannot be deleted.
 - Owner records linked to businesses, prepared for one owner with several businesses.
 - Business profile and personal info editing from the More tab.
 - Product management: list, search by name, SKU or barcode, filter by status and category, add, edit, view details, archive, restore and delete archived products.

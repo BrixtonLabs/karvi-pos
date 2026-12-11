@@ -11,11 +11,10 @@ This roadmap shows what exists in Karvi today and what is planned. It has no del
 - ✅ Owners linked to businesses, ready for one owner with several businesses.
 - ✅ Business profile and personal info editing.
 - ✅ Categories from templates per business type, plus custom categories with archive and restore.
-- ✅ Fifteen default units of measure.
+- ✅ Fifteen default units of measure, plus custom units with archive and restore.
 - ✅ Light, dark and system themes.
 - ✅ Automated quality gates on pull requests.
 - 📋 Switching between several businesses in the app. The data layer supports it; there is no screen yet.
-- 📋 Managing custom units.
 
 ## 2. Product Management 🚧
 

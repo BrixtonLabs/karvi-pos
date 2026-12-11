@@ -43,7 +43,7 @@ Navigation uses [Expo Router](https://docs.expo.dev/router/introduction/) with t
 - `src/app/_layout.tsx` loads fonts, initialises the database through the app store and shows the animated splash screen. It also hosts the shared action sheet above all screens.
 - `src/components/navigation/root-stack.tsx` uses `Stack.Protected` to choose between two groups of screens:
   - Without a business: the `onboarding` flow.
-  - With a business: the `(tabs)` group plus `settings`, `categories`, `business` and `product` stacks.
+  - With a business: the `(tabs)` group plus `settings`, `categories`, `units`, `business` and `product` stacks.
 - `(tabs)` holds Home, Sales, Products, Customers and More. Inactive tabs are frozen so they do not re-render in the background.
 - Forms for creating and editing records open as modal screens.
 
@@ -68,7 +68,7 @@ Services in `src/features/*/services` and `src/features/business/business.servic
 - run multi-step writes inside a database transaction, such as creating a business, its owner and its default categories during onboarding,
 - throw typed errors such as `ProductValidationError` that screens turn into field errors.
 
-Every service function takes the `Database` and the `businessId` explicitly, which keeps them easy to test.
+Every service function takes the `Database` and the `businessId` explicitly, which keeps them easy to test. Units are shared by all businesses, so the unit service takes only the `Database`.
 
 ### Repositories
 

@@ -88,14 +88,15 @@ Business-owned. Created from templates during onboarding, or by the user.
 
 ### `units`
 
-Reference data shared by all businesses, such as piece, kilogram and litre. The fifteen default units are seeded with stable IDs such as `unit_piece`.
+Reference data shared by all businesses, such as piece, kilogram and litre. The fifteen default units are seeded with stable IDs such as `unit_piece`. Owners can add custom units, which are also shared by all businesses. Unit names are unique regardless of case, which the unit service enforces. Built-in units cannot be edited, archived or deleted, and a custom unit that any product references cannot be deleted.
 
 | Column | Type | Notes |
 | --- | --- | --- |
-| `id` | TEXT | Primary key. Seeded units use stable keys. Units created in code use UUIDs. |
+| `id` | TEXT | Primary key. Seeded units use stable keys. Custom units use UUIDs. |
 | `name`, `symbol` | TEXT | |
 | `unit_type` | TEXT | `count`, `weight`, `volume`, `length` or `packaging`. |
-| `is_default`, `is_active` | INTEGER | 0 or 1. |
+| `is_default` | INTEGER | 1 for built-in units, 0 for custom units. |
+| `is_active` | INTEGER | 0 when archived. |
 | `created_at`, `updated_at` | TEXT | |
 
 ### `products`
