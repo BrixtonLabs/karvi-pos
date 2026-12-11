@@ -2,7 +2,7 @@ import { createTestDatabase } from "@/database/__tests__/helpers/test-database";
 import { initializeDatabase } from "@/database/initialize";
 import { createBusiness } from "@/database/repositories/business.repository";
 import type { Business } from "@/domain/business";
-import type { SalePayment } from "@/domain/payment";
+import type { SalePaymentInput } from "@/domain/payment";
 import { newProductDefaults } from "@/features/products/schemas/product.schema";
 import { addProduct } from "@/features/products/services/product.service";
 import { completeSale, dayRange, getSale, listSales, SaleError } from "@/features/sales/services/sale.service";
@@ -12,15 +12,15 @@ import { NEW_BALANCE_ADJUSTMENT } from "../schemas/balance-adjustment.schema";
 import { adjustBalance, BalanceAdjustmentError, getBalances, listBalanceAdjustments, summarizePayments } from "../services/balance.service";
 import { addBank, BankNameTakenError, BankNotFoundError, editBank, listBanks, setBankArchived } from "../services/bank.service";
 
-const CASH: SalePayment = { method: "cash", wallet: null, bankId: null };
-const ESEWA: SalePayment = { method: "wallet", wallet: "esewa", bankId: null };
-const KHALTI: SalePayment = { method: "wallet", wallet: "khalti", bankId: null };
+const CASH: SalePaymentInput = { method: "cash", wallet: null, bankId: null };
+const ESEWA: SalePaymentInput = { method: "wallet", wallet: "esewa", bankId: null };
+const KHALTI: SalePaymentInput = { method: "wallet", wallet: "khalti", bankId: null };
 
 function bankInput(bank: string, overrides: Partial<BankFormInput> = {}): BankFormInput {
   return { ...NEW_BANK, bank, ...overrides };
 }
 
-function transfer(bankId: string | null): SalePayment {
+function transfer(bankId: string | null): SalePaymentInput {
   return { method: "bank_transfer", wallet: null, bankId };
 }
 
@@ -29,10 +29,10 @@ describe("payments", () => {
   let shop: Business;
   let cafe: Business;
 
-  async function sell(businessId: string, price: string, payment?: SalePayment) {
+  async function sell(businessId: string, price: string, payment?: SalePaymentInput) {
     const business = businessId === shop.id ? shop : cafe;
     const product = await addProduct(db, businessId, { ...newProductDefaults(business), name: `Item ${price}`, sellingPrice: price, trackStock: false });
-    return (await completeSale(db, businessId, [{ productId: product.id, quantity: 1000 }], { payment })).sale;
+    return (await completeSale(db, businessId, [{ productId: product.id, quantity: 1000 }], { payments: payment ? [payment] : undefined })).sale;
   }
 
   const newBank = (businessId: string, bank: string, overrides: Partial<BankFormInput> = {}) => addBank(db, businessId, "NPR", bankInput(bank, overrides));
@@ -105,19 +105,19 @@ describe("payments", () => {
       const khalti = await sell(shop.id, "250", KHALTI);
       const bank = await sell(shop.id, "300", transfer(nabil.id));
 
-      expect(cash).toMatchObject({ paymentMethod: "cash", wallet: null, bankId: null, bankName: null });
-      expect(esewa).toMatchObject({ paymentMethod: "wallet", wallet: "esewa", bankId: null });
-      expect(khalti).toMatchObject({ paymentMethod: "wallet", wallet: "khalti" });
-      expect(bank).toMatchObject({ paymentMethod: "bank_transfer", wallet: null, bankId: nabil.id, bankName: "Nabil Bank" });
+      expect(cash.payments).toEqual([expect.objectContaining({ method: "cash", wallet: null, bankId: null, bankName: null, amount: 10000 })]);
+      expect(esewa.payments).toEqual([expect.objectContaining({ method: "wallet", wallet: "esewa", bankId: null, amount: 20000 })]);
+      expect(khalti.payments).toEqual([expect.objectContaining({ method: "wallet", wallet: "khalti" })]);
+      expect(bank.payments).toEqual([expect.objectContaining({ method: "bank_transfer", wallet: null, bankId: nabil.id, bankName: "Nabil Bank", amount: 30000 })]);
       expect(await getSale(db, shop.id, bank.id)).toEqual(bank);
-      expect((await listSales(db, shop.id)).items[0]).toMatchObject({ paymentMethod: "bank_transfer", bankName: "Nabil Bank" });
+      expect((await listSales(db, shop.id)).items[0].payments).toEqual([expect.objectContaining({ method: "bank_transfer", bankName: "Nabil Bank" })]);
     });
 
     it("ignores a wallet or bank given for another method", async () => {
       const nabil = await newBank(shop.id, "Nabil Bank");
 
-      expect(await sell(shop.id, "100", { method: "cash", wallet: "esewa", bankId: nabil.id })).toMatchObject({ wallet: null, bankId: null });
-      expect(await sell(shop.id, "100", { method: "wallet", wallet: "khalti", bankId: nabil.id })).toMatchObject({ wallet: "khalti", bankId: null });
+      expect((await sell(shop.id, "100", { method: "cash", wallet: "esewa", bankId: nabil.id })).payments[0]).toMatchObject({ wallet: null, bankId: null });
+      expect((await sell(shop.id, "100", { method: "wallet", wallet: "khalti", bankId: nabil.id })).payments[0]).toMatchObject({ wallet: "khalti", bankId: null });
     });
 
     it("needs a wallet, or an active bank of the same business", async () => {
@@ -131,6 +131,54 @@ describe("payments", () => {
       await expect(sell(shop.id, "100", transfer(nabil.id))).rejects.toThrow(/archived/);
       await expect(sell(shop.id, "100", { ...CASH, method: "online" as never })).rejects.toThrow(/how this sale was paid/);
       expect((await listSales(db, shop.id)).items).toEqual([]);
+    });
+  });
+
+  describe("split payments", () => {
+    async function sellSplit(price: string, payments: SalePaymentInput[]) {
+      const product = await addProduct(db, shop.id, { ...newProductDefaults(shop), name: `Split ${price}`, sellingPrice: price, trackStock: false });
+      return (await completeSale(db, shop.id, [{ productId: product.id, quantity: 1000 }], { payments })).sale;
+    }
+
+    it("splits a bill between a wallet and cash", async () => {
+      const sale = await sellSplit("5000", [
+        { ...ESEWA, amount: 300000 },
+        { ...CASH, amount: 200000 },
+      ]);
+
+      expect(sale.total).toBe(500000);
+      expect(sale.payments).toEqual([
+        expect.objectContaining({ method: "wallet", wallet: "esewa", amount: 300000, position: 0 }),
+        expect.objectContaining({ method: "cash", amount: 200000, position: 1 }),
+      ]);
+      expect(await getBalances(db, shop.id)).toMatchObject({ cash: 200000, wallets: { esewa: 300000, khalti: 0 } });
+      expect(await summarizePayments(db, shop.id, dayRange())).toEqual({ cash: 200000, wallets: { esewa: 300000, khalti: 0 }, bankTransfer: 0 });
+    });
+
+    it("splits across a bank and two wallets", async () => {
+      const nabil = await newBank(shop.id, "Nabil Bank");
+      const sale = await sellSplit("100", [
+        { ...transfer(nabil.id), amount: 5000 },
+        { ...ESEWA, amount: 3000 },
+        { ...KHALTI, amount: 2000 },
+      ]);
+
+      expect(sale.payments.map((payment) => payment.amount)).toEqual([5000, 3000, 2000]);
+      expect((await getBalances(db, shop.id)).banks[0]).toMatchObject({ balance: 5000 });
+    });
+
+    it("refuses payments that do not add up to the total", async () => {
+      await expect(sellSplit("5000", [{ ...ESEWA, amount: 300000 }, { ...CASH, amount: 100000 }])).rejects.toThrow(/add up to Rs. 4,000/);
+      await expect(sellSplit("5000", [{ ...ESEWA, amount: 300000 }, { ...CASH, amount: 300000 }])).rejects.toThrow(/add up to/);
+      await expect(sellSplit("5000", [{ ...CASH, amount: 100000 }])).rejects.toThrow(/add up to/);
+      expect((await listSales(db, shop.id)).items).toEqual([]);
+    });
+
+    it("needs an amount above zero for every part of a split, and at most four parts", async () => {
+      await expect(sellSplit("50", [{ ...ESEWA, amount: 5000 }, { ...CASH, amount: 0 }])).rejects.toThrow(/not valid/);
+      await expect(sellSplit("50", [{ ...ESEWA, amount: 5000 }, CASH])).rejects.toThrow(/how much was paid/);
+      await expect(sellSplit("50", [CASH, CASH, CASH, CASH, CASH].map((line) => ({ ...line, amount: 1000 })))).rejects.toThrow(/at most 4/);
+      await expect(sellSplit("50", [])).rejects.toThrow(/how this sale was paid/);
     });
   });
 
