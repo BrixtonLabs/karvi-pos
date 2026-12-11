@@ -115,6 +115,7 @@ Business-owned.
 | `cost_price`, `selling_price` | INTEGER | Minor units (for example paisa). Never negative. |
 | `image_uri` | TEXT | Local file URI. The form field is hidden for now. |
 | `track_stock` | INTEGER | 0 or 1. |
+| `stock_quantity` | INTEGER | Stock on hand in thousandths of the product's unit, so 1.5 kg is stored as 1500. Defaults to 0. Set from the opening stock when the product is created; editing a product never changes it. |
 | `is_active` | INTEGER | 0 when archived. |
 | `created_at`, `updated_at` | TEXT | |
 
@@ -146,6 +147,7 @@ Every business-owned table has a `business_id` column. Repositories filter every
 
 - Foreign keys are enforced on every connection.
 - `CHECK` constraints keep booleans to 0 or 1, prices non-negative, tax rates within 0 to 100 and SKUs and barcodes non-blank.
+- `stock_quantity` has no `CHECK` constraint. The service only accepts an opening stock of zero or more, and the column is left free to go negative later if sales are allowed to oversell.
 - Services validate with Zod before writing, and translate constraint errors into readable messages.
 - Multi-step writes run inside a transaction.
 - Before deleting a product, the service counts rows in any table with a foreign key to `products` and refuses if any exist. This keeps working as new tables, such as sales lines, are added.
@@ -160,6 +162,7 @@ Migrations live in `src/database/migrations/`:
 | 2 | `002_category_templates.ts` | Adds `category_templates`, renames legacy business types and rebuilds `categories` with a `template_id` link, keeping existing rows. |
 | 3 | `003_owners.ts` | Adds `owners`, moves each business's owner details into a linked owner and drops `businesses.owner_name`. |
 | 4 | `004_products.ts` | Adds `products` and its indexes. |
+| 5 | `005_product_stock.ts` | Adds `products.stock_quantity`, starting existing products at 0. |
 
 How they run (`migrations/index.ts`):
 

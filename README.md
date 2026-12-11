@@ -35,6 +35,7 @@ It is designed for small shops such as grocery and general stores, pharmacies, c
 - **Categories**: ready-made categories for the chosen business type, plus custom categories with icons and colours. Archive and restore.
 - **Units of measure**: fifteen built-in units, from pieces and dozens to kilograms, litres and cartons, plus custom units such as strips or bundles. Archive and restore.
 - **Products**: add, edit, view, archive, restore and delete products, with cost and selling prices, SKU, barcode, category and unit. Search by name, SKU or barcode, and filter by status and category.
+- **Stock quantities**: set an opening stock when adding a product and see the stock on hand on the product list and details, for businesses with stock tracking turned on.
 - **Themes**: light, dark or follow the system.
 
 ### In Development
@@ -44,7 +45,7 @@ It is designed for small shops such as grocery and general stores, pharmacies, c
 
 ### Planned
 
-- Inventory: stock levels, adjustments and low stock alerts.
+- Inventory: stock adjustments and low stock alerts.
 - Point of sale: cart, tax, payments, receipts and returns.
 - Customers and credit (Udharo).
 - Expenses, suppliers and reports.
