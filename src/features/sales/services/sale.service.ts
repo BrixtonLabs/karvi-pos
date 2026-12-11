@@ -12,7 +12,7 @@ import {
 } from "@/database/repositories/sale.repository";
 import { createStockMovement } from "@/database/repositories/stock-movement.repository";
 import type { Database, SqlExecutor } from "@/database/types/database.types";
-import { DEFAULT_PAYMENT_METHOD, isPaymentMethod, type SalePayment } from "@/domain/payment";
+import { DEFAULT_PAYMENT_METHOD, isPaymentMethod, isWallet, type SalePayment } from "@/domain/payment";
 import { isLowStock, type ProductWithRelations } from "@/domain/product";
 import { SALE_MAX_LINES, type Sale, type SaleLineInput, type SalesSummary, type SaleWithItems } from "@/domain/sale";
 import { BusinessRequiredError } from "@/features/products/services/product.service";
@@ -105,8 +105,9 @@ export async function completeSale(
   const merged = mergeLines(lines);
   const saleDiscount = options.discount ?? null;
   if (saleDiscount && !isValidDiscount(saleDiscount)) throw new SaleError("The discount on this sale is not valid.");
-  const payment = options.payment ?? { method: DEFAULT_PAYMENT_METHOD, bankId: null };
+  const payment = options.payment ?? { method: DEFAULT_PAYMENT_METHOD, wallet: null, bankId: null };
   if (!isPaymentMethod(payment.method)) throw new SaleError("Choose how this sale was paid.");
+  if (payment.method === "wallet" && !isWallet(payment.wallet)) throw new SaleError("Choose eSewa or Khalti for this sale.");
   if (payment.method === "bank_transfer" && !payment.bankId) throw new SaleError("Choose the bank this sale was paid into.");
 
   return db.transaction(async (tx) => {
@@ -179,6 +180,7 @@ export async function completeSale(
       taxAmount: tax,
       total,
       paymentMethod: payment.method,
+      wallet: payment.method === "wallet" ? payment.wallet : null,
       bankId,
     });
 

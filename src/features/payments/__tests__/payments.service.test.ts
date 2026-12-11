@@ -7,9 +7,22 @@ import { newProductDefaults } from "@/features/products/schemas/product.schema";
 import { addProduct } from "@/features/products/services/product.service";
 import { completeSale, dayRange, getSale, listSales, SaleError } from "@/features/sales/services/sale.service";
 
+import { NEW_BANK, OTHER_BANK, type BankFormInput } from "../schemas/bank.schema";
 import { NEW_BALANCE_ADJUSTMENT } from "../schemas/balance-adjustment.schema";
 import { adjustBalance, BalanceAdjustmentError, getBalances, listBalanceAdjustments, summarizePayments } from "../services/balance.service";
 import { addBank, BankNameTakenError, BankNotFoundError, editBank, listBanks, setBankArchived } from "../services/bank.service";
+
+const CASH: SalePayment = { method: "cash", wallet: null, bankId: null };
+const ESEWA: SalePayment = { method: "wallet", wallet: "esewa", bankId: null };
+const KHALTI: SalePayment = { method: "wallet", wallet: "khalti", bankId: null };
+
+function bankInput(bank: string, overrides: Partial<BankFormInput> = {}): BankFormInput {
+  return { ...NEW_BANK, bank, ...overrides };
+}
+
+function transfer(bankId: string | null): SalePayment {
+  return { method: "bank_transfer", wallet: null, bankId };
+}
 
 describe("payments", () => {
   let db: ReturnType<typeof createTestDatabase>;
@@ -22,6 +35,8 @@ describe("payments", () => {
     return (await completeSale(db, businessId, [{ productId: product.id, quantity: 1000 }], { payment })).sale;
   }
 
+  const newBank = (businessId: string, bank: string, overrides: Partial<BankFormInput> = {}) => addBank(db, businessId, "NPR", bankInput(bank, overrides));
+
   beforeEach(async () => {
     db = createTestDatabase();
     await initializeDatabase(db);
@@ -32,141 +47,180 @@ describe("payments", () => {
   afterEach(() => db.close());
 
   describe("banks", () => {
-    it("adds, edits, archives and lists banks for each business", async () => {
-      const nabil = await addBank(db, shop.id, { name: "  Nabil Bank ", accountNumber: " 0123 " });
-      await addBank(db, shop.id, { name: "Global IME", accountNumber: "" });
-      await addBank(db, cafe.id, { name: "Nabil Bank", accountNumber: "" });
+    it("adds banks from the list or by name, edits, archives and lists them per business", async () => {
+      const nabil = await newBank(shop.id, "Nabil Bank", { accountNumber: " 0123 " });
+      const other = await newBank(shop.id, OTHER_BANK, { otherName: " Some Finance " });
+      await newBank(cafe.id, "Nabil Bank");
 
       expect(nabil).toMatchObject({ businessId: shop.id, name: "Nabil Bank", accountNumber: "0123", isActive: true });
-      expect((await listBanks(db, shop.id)).map((bank) => bank.name)).toEqual(["Global IME", "Nabil Bank"]);
+      expect(other).toMatchObject({ name: "Some Finance", accountNumber: null });
+      expect((await listBanks(db, shop.id)).map((bank) => bank.name)).toEqual(["Nabil Bank", "Some Finance"]);
 
-      expect(await editBank(db, shop.id, nabil.id, { name: "Nabil Bank Savings", accountNumber: "" })).toMatchObject({
-        name: "Nabil Bank Savings",
-        accountNumber: null,
-      });
+      expect(await editBank(db, shop.id, "NPR", nabil.id, bankInput("Global IME Bank"))).toMatchObject({ name: "Global IME Bank", accountNumber: null });
       expect(await setBankArchived(db, shop.id, nabil.id, true)).toMatchObject({ isActive: false });
       expect(await setBankArchived(db, shop.id, nabil.id, false)).toMatchObject({ isActive: true });
     });
 
-    it("refuses a name already used in the same business", async () => {
-      const nabil = await addBank(db, shop.id, { name: "Nabil Bank", accountNumber: "" });
-      const global = await addBank(db, shop.id, { name: "Global IME", accountNumber: "" });
+    it("allows two accounts at one bank only with different account numbers", async () => {
+      await newBank(shop.id, "Nabil Bank", { accountNumber: "111" });
+      const second = await newBank(shop.id, "Nabil Bank", { accountNumber: "222" });
+      await newBank(shop.id, "Nabil Bank");
 
-      await expect(addBank(db, shop.id, { name: "NABIL BANK", accountNumber: "" })).rejects.toBeInstanceOf(BankNameTakenError);
-      await expect(editBank(db, shop.id, global.id, { name: "nabil bank", accountNumber: "" })).rejects.toBeInstanceOf(BankNameTakenError);
-      await expect(editBank(db, shop.id, nabil.id, { name: "NABIL BANK", accountNumber: "" })).resolves.toMatchObject({ name: "NABIL BANK" });
+      await expect(newBank(shop.id, "Nabil Bank", { accountNumber: "111" })).rejects.toBeInstanceOf(BankNameTakenError);
+      await expect(newBank(shop.id, "Nabil Bank")).rejects.toBeInstanceOf(BankNameTakenError);
+      await expect(editBank(db, shop.id, "NPR", second.id, bankInput("Nabil Bank", { accountNumber: "111" }))).rejects.toBeInstanceOf(BankNameTakenError);
+    });
+
+    it("needs a bank to be chosen, and a name for another bank", async () => {
+      await expect(addBank(db, shop.id, "NPR", NEW_BANK)).rejects.toThrow();
+      await expect(newBank(shop.id, OTHER_BANK)).rejects.toThrow();
+    });
+
+    it("saves and changes the opening balance of a bank", async () => {
+      const nabil = await newBank(shop.id, "Nabil Bank", { openingBalance: "5000" });
+      expect((await getBalances(db, shop.id)).banks).toEqual([expect.objectContaining({ balance: 500000, opening: 500000 })]);
+
+      await editBank(db, shop.id, "NPR", nabil.id, bankInput("Nabil Bank", { openingBalance: "2000" }));
+      expect((await getBalances(db, shop.id)).banks).toEqual([expect.objectContaining({ balance: 200000, opening: 200000 })]);
+
+      await editBank(db, shop.id, "NPR", nabil.id, bankInput("Nabil Bank"));
+      expect((await getBalances(db, shop.id)).banks).toEqual([expect.objectContaining({ balance: 0, opening: 0 })]);
+      await expect(newBank(shop.id, "NMB Bank", { openingBalance: "abc" })).rejects.toThrow();
     });
 
     it("does not touch another business's bank", async () => {
-      const nabil = await addBank(db, shop.id, { name: "Nabil Bank", accountNumber: "" });
+      const nabil = await newBank(shop.id, "Nabil Bank");
 
-      await expect(editBank(db, cafe.id, nabil.id, { name: "Mine", accountNumber: "" })).rejects.toBeInstanceOf(BankNotFoundError);
+      await expect(editBank(db, cafe.id, "NPR", nabil.id, bankInput("NMB Bank"))).rejects.toBeInstanceOf(BankNotFoundError);
       await expect(setBankArchived(db, cafe.id, nabil.id, true)).rejects.toBeInstanceOf(BankNotFoundError);
     });
   });
 
   describe("sales", () => {
-    it("records cash by default, and online and bank transfer when chosen", async () => {
-      const nabil = await addBank(db, shop.id, { name: "Nabil Bank", accountNumber: "" });
+    it("records cash by default, eSewa, Khalti and bank transfers when chosen", async () => {
+      const nabil = await newBank(shop.id, "Nabil Bank");
 
       const cash = await sell(shop.id, "100");
-      const online = await sell(shop.id, "200", { method: "online", bankId: null });
-      const bank = await sell(shop.id, "300", { method: "bank_transfer", bankId: nabil.id });
+      const esewa = await sell(shop.id, "200", ESEWA);
+      const khalti = await sell(shop.id, "250", KHALTI);
+      const bank = await sell(shop.id, "300", transfer(nabil.id));
 
-      expect(cash).toMatchObject({ paymentMethod: "cash", bankId: null, bankName: null });
-      expect(online).toMatchObject({ paymentMethod: "online", bankId: null });
-      expect(bank).toMatchObject({ paymentMethod: "bank_transfer", bankId: nabil.id, bankName: "Nabil Bank" });
+      expect(cash).toMatchObject({ paymentMethod: "cash", wallet: null, bankId: null, bankName: null });
+      expect(esewa).toMatchObject({ paymentMethod: "wallet", wallet: "esewa", bankId: null });
+      expect(khalti).toMatchObject({ paymentMethod: "wallet", wallet: "khalti" });
+      expect(bank).toMatchObject({ paymentMethod: "bank_transfer", wallet: null, bankId: nabil.id, bankName: "Nabil Bank" });
       expect(await getSale(db, shop.id, bank.id)).toEqual(bank);
       expect((await listSales(db, shop.id)).items[0]).toMatchObject({ paymentMethod: "bank_transfer", bankName: "Nabil Bank" });
     });
 
-    it("ignores a bank given for cash or online sales", async () => {
-      const nabil = await addBank(db, shop.id, { name: "Nabil Bank", accountNumber: "" });
+    it("ignores a wallet or bank given for another method", async () => {
+      const nabil = await newBank(shop.id, "Nabil Bank");
 
-      expect(await sell(shop.id, "100", { method: "online", bankId: nabil.id })).toMatchObject({ paymentMethod: "online", bankId: null });
+      expect(await sell(shop.id, "100", { method: "cash", wallet: "esewa", bankId: nabil.id })).toMatchObject({ wallet: null, bankId: null });
+      expect(await sell(shop.id, "100", { method: "wallet", wallet: "khalti", bankId: nabil.id })).toMatchObject({ wallet: "khalti", bankId: null });
     });
 
-    it("needs an active bank of the same business for a bank transfer", async () => {
-      const nabil = await addBank(db, shop.id, { name: "Nabil Bank", accountNumber: "" });
-      const other = await addBank(db, cafe.id, { name: "Cafe Bank", accountNumber: "" });
+    it("needs a wallet, or an active bank of the same business", async () => {
+      const nabil = await newBank(shop.id, "Nabil Bank");
+      const other = await newBank(cafe.id, "NMB Bank");
 
-      await expect(sell(shop.id, "100", { method: "bank_transfer", bankId: null })).rejects.toThrow(SaleError);
-      await expect(sell(shop.id, "100", { method: "bank_transfer", bankId: other.id })).rejects.toThrow(/no longer exists/);
+      await expect(sell(shop.id, "100", { method: "wallet", wallet: null, bankId: null })).rejects.toThrow(/eSewa or Khalti/);
+      await expect(sell(shop.id, "100", transfer(null))).rejects.toThrow(SaleError);
+      await expect(sell(shop.id, "100", transfer(other.id))).rejects.toThrow(/no longer exists/);
       await setBankArchived(db, shop.id, nabil.id, true);
-      await expect(sell(shop.id, "100", { method: "bank_transfer", bankId: nabil.id })).rejects.toThrow(/archived/);
-      await expect(sell(shop.id, "100", { method: "card" as never, bankId: null })).rejects.toThrow(/how this sale was paid/);
+      await expect(sell(shop.id, "100", transfer(nabil.id))).rejects.toThrow(/archived/);
+      await expect(sell(shop.id, "100", { ...CASH, method: "online" as never })).rejects.toThrow(/how this sale was paid/);
       expect((await listSales(db, shop.id)).items).toEqual([]);
     });
   });
 
   describe("balances", () => {
-    it("adds up sales and adjustments by cash, online and each bank", async () => {
-      const nabil = await addBank(db, shop.id, { name: "Nabil Bank", accountNumber: "" });
-      const global = await addBank(db, shop.id, { name: "Global IME", accountNumber: "" });
+    it("adds up openings, sales and adjustments by cash, each wallet and each bank", async () => {
+      const nabil = await newBank(shop.id, "Nabil Bank");
+      const global = await newBank(shop.id, "Global IME Bank", { openingBalance: "10" });
       await sell(shop.id, "100");
       await sell(shop.id, "50.50");
-      await sell(shop.id, "200", { method: "online", bankId: null });
-      await sell(shop.id, "300", { method: "bank_transfer", bankId: nabil.id });
+      await sell(shop.id, "200", ESEWA);
+      await sell(shop.id, "70", KHALTI);
+      await sell(shop.id, "300", transfer(nabil.id));
       await sell(cafe.id, "999");
 
-      await adjustBalance(db, shop.id, "NPR", { method: "cash" }, { direction: "add", amount: "1000", note: "Opening balance" });
-      await adjustBalance(db, shop.id, "NPR", { method: "cash" }, { direction: "remove", amount: "120", note: "" });
-      await adjustBalance(db, shop.id, "NPR", { method: "online" }, { direction: "remove", amount: "50", note: "Moved to bank" });
-      await adjustBalance(db, shop.id, "NPR", { method: "bank_transfer", bankId: global.id }, { direction: "add", amount: "50", note: "" });
+      await adjustBalance(db, shop.id, "NPR", { method: "cash" }, { action: "opening", amount: "1000", note: "" });
+      await adjustBalance(db, shop.id, "NPR", { method: "cash" }, { action: "remove", amount: "120", note: "" });
+      await adjustBalance(db, shop.id, "NPR", { method: "wallet", wallet: "esewa" }, { action: "opening", amount: "40", note: "" });
+      await adjustBalance(db, shop.id, "NPR", { method: "wallet", wallet: "esewa" }, { action: "remove", amount: "50", note: "Moved to bank" });
+      await adjustBalance(db, shop.id, "NPR", { method: "bank_transfer", bankId: global.id }, { action: "add", amount: "50", note: "" });
 
       expect(await getBalances(db, shop.id)).toEqual({
         cash: 10000 + 5050 + 100000 - 12000,
-        online: 20000 - 5000,
+        wallets: { esewa: 20000 + 4000 - 5000, khalti: 7000 },
         banks: [
-          { bank: expect.objectContaining({ id: global.id }), balance: 5000 },
-          { bank: expect.objectContaining({ id: nabil.id }), balance: 30000 },
+          { bank: expect.objectContaining({ id: global.id }), balance: 1000 + 5000, opening: 1000 },
+          { bank: expect.objectContaining({ id: nabil.id }), balance: 30000, opening: 0 },
         ],
+        openings: { cash: 100000, wallets: { esewa: 4000, khalti: 0 } },
       });
-      expect(await getBalances(db, cafe.id)).toEqual({ cash: 99900, online: 0, banks: [] });
+      expect(await getBalances(db, cafe.id)).toMatchObject({ cash: 99900, wallets: { esewa: 0, khalti: 0 }, banks: [] });
+    });
+
+    it("replaces the opening balance when it is set again, and clears it with zero", async () => {
+      const cash = { method: "cash" } as const;
+      await adjustBalance(db, shop.id, "NPR", cash, { action: "opening", amount: "1000", note: "" });
+      await adjustBalance(db, shop.id, "NPR", cash, { action: "opening", amount: "300", note: "" });
+      expect(await getBalances(db, shop.id)).toMatchObject({ cash: 30000, openings: { cash: 30000 } });
+
+      await expect(adjustBalance(db, shop.id, "NPR", cash, { action: "opening", amount: "0", note: "" })).resolves.toBeNull();
+      expect(await getBalances(db, shop.id)).toMatchObject({ cash: 0, openings: { cash: 0 } });
+      expect(await listBalanceAdjustments(db, shop.id)).toEqual([]);
     });
 
     it("shows archived banks only while they hold money", async () => {
-      const nabil = await addBank(db, shop.id, { name: "Nabil Bank", accountNumber: "" });
-      const old = await addBank(db, shop.id, { name: "Old Bank", accountNumber: "" });
-      await sell(shop.id, "300", { method: "bank_transfer", bankId: nabil.id });
+      const nabil = await newBank(shop.id, "Nabil Bank");
+      const old = await newBank(shop.id, "NMB Bank");
+      await sell(shop.id, "300", transfer(nabil.id));
       await setBankArchived(db, shop.id, nabil.id, true);
       await setBankArchived(db, shop.id, old.id, true);
 
-      expect((await getBalances(db, shop.id)).banks).toEqual([{ bank: expect.objectContaining({ id: nabil.id, isActive: false }), balance: 30000 }]);
+      expect((await getBalances(db, shop.id)).banks).toEqual([
+        { bank: expect.objectContaining({ id: nabil.id, isActive: false }), balance: 30000, opening: 0 },
+      ]);
     });
 
-    it("totals today's sales by payment method", async () => {
-      const nabil = await addBank(db, shop.id, { name: "Nabil Bank", accountNumber: "" });
+    it("totals today's sales by cash, each wallet and bank transfer", async () => {
+      const nabil = await newBank(shop.id, "Nabil Bank", { openingBalance: "100" });
       await sell(shop.id, "100");
-      await sell(shop.id, "200", { method: "online", bankId: null });
-      await sell(shop.id, "300", { method: "bank_transfer", bankId: nabil.id });
-      await adjustBalance(db, shop.id, "NPR", { method: "cash" }, { direction: "add", amount: "1000", note: "" });
+      await sell(shop.id, "200", ESEWA);
+      await sell(shop.id, "250", KHALTI);
+      await sell(shop.id, "300", transfer(nabil.id));
+      await adjustBalance(db, shop.id, "NPR", { method: "cash" }, { action: "add", amount: "1000", note: "" });
 
       const today = dayRange();
       const tomorrow = dayRange(new Date(Date.now() + 86_400_000));
-      expect(await summarizePayments(db, shop.id, today)).toEqual({ cash: 10000, online: 20000, bank_transfer: 30000 });
-      expect(await summarizePayments(db, shop.id, tomorrow)).toEqual({ cash: 0, online: 0, bank_transfer: 0 });
+      expect(await summarizePayments(db, shop.id, today)).toEqual({ cash: 10000, wallets: { esewa: 20000, khalti: 25000 }, bankTransfer: 30000 });
+      expect(await summarizePayments(db, shop.id, tomorrow)).toEqual({ cash: 0, wallets: { esewa: 0, khalti: 0 }, bankTransfer: 0 });
     });
 
-    it("lists recent adjustments with their bank, newest first", async () => {
-      const nabil = await addBank(db, shop.id, { name: "Nabil Bank", accountNumber: "" });
-      await adjustBalance(db, shop.id, "NPR", { method: "cash" }, { direction: "add", amount: "10", note: " Opening " });
-      await adjustBalance(db, shop.id, "NPR", { method: "bank_transfer", bankId: nabil.id }, { direction: "remove", amount: "5", note: "" });
+    it("lists recent adjustments and openings with their wallet or bank, newest first", async () => {
+      const nabil = await newBank(shop.id, "Nabil Bank", { openingBalance: "20" });
+      await adjustBalance(db, shop.id, "NPR", { method: "wallet", wallet: "khalti" }, { action: "add", amount: "10", note: " Top up " });
+      await adjustBalance(db, shop.id, "NPR", { method: "bank_transfer", bankId: nabil.id }, { action: "remove", amount: "5", note: "" });
 
       expect(await listBalanceAdjustments(db, shop.id)).toEqual([
-        expect.objectContaining({ method: "bank_transfer", bankId: nabil.id, bankName: "Nabil Bank", amount: -500, note: null }),
-        expect.objectContaining({ method: "cash", bankId: null, amount: 1000, note: "Opening" }),
+        expect.objectContaining({ kind: "adjustment", method: "bank_transfer", bankName: "Nabil Bank", amount: -500, note: null }),
+        expect.objectContaining({ kind: "adjustment", method: "wallet", wallet: "khalti", amount: 1000, note: "Top up" }),
+        expect.objectContaining({ kind: "opening", method: "bank_transfer", bankId: nabil.id, amount: 2000 }),
       ]);
       expect(await listBalanceAdjustments(db, cafe.id)).toEqual([]);
     });
 
     it("rejects an empty, zero or invalid amount and another business's bank", async () => {
-      const other = await addBank(db, cafe.id, { name: "Cafe Bank", accountNumber: "" });
+      const other = await newBank(cafe.id, "Nabil Bank");
       const cash = { method: "cash" } as const;
 
       await expect(adjustBalance(db, shop.id, "NPR", cash, NEW_BALANCE_ADJUSTMENT)).rejects.toMatchObject({ field: "amount" });
       await expect(adjustBalance(db, shop.id, "NPR", cash, { ...NEW_BALANCE_ADJUSTMENT, amount: "0" })).rejects.toBeInstanceOf(BalanceAdjustmentError);
       await expect(adjustBalance(db, shop.id, "NPR", cash, { ...NEW_BALANCE_ADJUSTMENT, amount: "1.234" })).rejects.toBeInstanceOf(BalanceAdjustmentError);
+      await expect(adjustBalance(db, shop.id, "NPR", cash, { action: "opening", amount: "", note: "" })).rejects.toBeInstanceOf(BalanceAdjustmentError);
       await expect(
         adjustBalance(db, shop.id, "NPR", { method: "bank_transfer", bankId: other.id }, { ...NEW_BALANCE_ADJUSTMENT, amount: "10" }),
       ).rejects.toThrow(/no longer exists/);
