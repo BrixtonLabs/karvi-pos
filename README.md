@@ -38,12 +38,14 @@ It is designed for small shops such as grocery and general stores, pharmacies, c
 - **Stock quantities**: set an opening stock when adding a product and see the stock on hand on the product list and details, for businesses with stock tracking turned on.
 - **Stock adjustments**: add or remove stock with a reason such as received, damaged, expired, lost or correction, and see the full history of changes on each product.
 - **Low stock alerts**: set a low stock level per product, filter the product list to what is running low, see the count on Home and get a notification on your device when a product reaches its level.
+- **Sales**: build a cart, set quantities and complete a sale. Stock goes down automatically and recent sales show on the Sales tab and Home.
 - **Themes**: light, dark or follow the system.
 
 ### In Development
 
 - Product photos (stored by the database; the photo picker is not built yet).
-- Home dashboard, Sales and Customers tabs: their layouts exist, but they do not show real data yet.
+- Sales: discounts, tax, payment methods, receipts, full history and returns are not built yet.
+- Customers tab and the profit figures on Home: their layouts exist, but they do not show real data yet.
 
 ### Planned
 

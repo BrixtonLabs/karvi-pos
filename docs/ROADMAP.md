@@ -31,11 +31,10 @@ This roadmap shows what exists in Karvi today and what is planned. It has no del
 - ✅ Stock adjustments with a reason and history.
 - ✅ Low stock alerts per product, with a list filter, a Home dashboard count and device notifications, using the existing business preference.
 
-## 4. POS and Sales 📋
+## 4. POS and Sales 🚧
 
-The Sales tab currently shows a preview layout without real data.
-
-- 📋 Create a sale with a cart, quantities and discounts.
+- ✅ Create a sale with a cart and quantities. Stock is reduced and recorded in the stock history.
+- 📋 Discounts on a line or the whole sale.
 - 📋 Tax using the business's default tax rate.
 - 📋 Payment methods and receipts.
 - 📋 Sales history and returns.
@@ -53,7 +52,7 @@ These appear as entries in the More tab but are not built yet.
 
 - 📋 Expenses such as rent, salaries and bills.
 - 📋 Suppliers, purchases and payables.
-- 📋 Sales, profit and stock reports. The Home dashboard figures are placeholders until sales exist.
+- 📋 Sales, profit and stock reports. Home shows today's sales; the profit figures are still placeholders.
 
 ## 7. Backup, Backend and Cloud Sync 📋
 
