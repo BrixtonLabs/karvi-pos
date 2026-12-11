@@ -11,6 +11,9 @@ import {
   setProductArchived,
 } from "@/features/products/services/product.service";
 
+import type { StockAdjustmentInput } from "@/features/stock/schemas/stock-adjustment.schema";
+import { adjustStock, type StockAdjustmentResult } from "@/features/stock/services/stock.service";
+
 import { useAppStore } from "./app-store";
 
 type ProductState = {
@@ -19,6 +22,7 @@ type ProductState = {
   update: (id: string, input: ProductFormInput) => Promise<ProductWithRelations>;
   setArchived: (id: string, archived: boolean) => Promise<ProductWithRelations>;
   remove: (id: string) => Promise<void>;
+  adjustStock: (id: string, input: StockAdjustmentInput) => Promise<StockAdjustmentResult>;
 };
 
 function activeBusinessId(): string {
@@ -40,5 +44,6 @@ export const useProductStore = create<ProductState>()((set) => {
     update: (id, input) => mutate(async (businessId) => editProduct(await getDatabase(), businessId, id, input)),
     setArchived: (id, archived) => mutate(async (businessId) => setProductArchived(await getDatabase(), businessId, id, archived)),
     remove: (id) => mutate(async (businessId) => removeProduct(await getDatabase(), businessId, id)),
+    adjustStock: (id, input) => mutate(async (businessId) => adjustStock(await getDatabase(), businessId, id, input)),
   };
 });
