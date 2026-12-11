@@ -5,9 +5,10 @@ import { initialSchema } from "./001_initial_schema";
 import { categoryTemplates } from "./002_category_templates";
 import { owners } from "./003_owners";
 import { products } from "./004_products";
+import { productStock } from "./005_product_stock";
 import type { Migration } from "./types";
 
-export const MIGRATIONS: readonly Migration[] = [initialSchema, categoryTemplates, owners, products];
+export const MIGRATIONS: readonly Migration[] = [initialSchema, categoryTemplates, owners, products, productStock];
 
 export const LATEST_DATABASE_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 
