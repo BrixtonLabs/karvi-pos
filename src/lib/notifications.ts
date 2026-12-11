@@ -26,19 +26,19 @@ export type LocalNotification = {
   channelId?: string;
 };
 
-let channelsReady: Promise<void> | null = null;
+let channelsReady: Promise<boolean> | null = null;
 
-function ensureChannels(): Promise<void> {
-  if (Platform.OS !== "android") return Promise.resolve();
+function ensureChannels(): Promise<boolean> {
+  if (Platform.OS !== "android") return Promise.resolve(true);
   channelsReady ??= setNotificationChannelAsync(LOW_STOCK_CHANNEL_ID, {
     name: "Low stock alerts",
     description: "Alerts when a product reaches its low stock level or runs out.",
     importance: AndroidImportance.HIGH,
   }).then(
-    () => undefined,
+    () => true,
     (error: unknown) => {
-      channelsReady = null;
-      throw error;
+      console.warn("[notifications] Could not create channels, using the default channel", error);
+      return false;
     },
   );
   return channelsReady;
@@ -53,7 +53,7 @@ export function configureNotifications(): void {
       shouldSetBadge: false,
     }),
   });
-  ensureChannels().catch((error: unknown) => console.warn("[notifications] Could not create channels", error));
+  void ensureChannels();
 }
 
 function toAccess(status: NotificationPermissionsStatus): NotificationAccess {
@@ -74,10 +74,11 @@ export async function requestNotificationAccess(): Promise<NotificationAccess> {
 
 export async function showNotification({ id, title, body, url, channelId }: LocalNotification): Promise<boolean> {
   if ((await requestNotificationAccess()) !== "granted") return false;
+  const useChannel = Platform.OS === "android" && channelId !== undefined && (await ensureChannels());
   await scheduleNotificationAsync({
     identifier: id,
     content: { title, body, data: url ? { url } : {} },
-    trigger: Platform.OS === "android" && channelId ? { channelId } : null,
+    trigger: useChannel ? { channelId } : null,
   });
   return true;
 }
