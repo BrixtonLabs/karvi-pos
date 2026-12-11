@@ -24,6 +24,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Low stock notifications: the device shows a notification whenever removing stock leaves a product at or below its low stock level, saying how much is left, or that it has run out. Tapping it opens the product. Settings has a new Notifications section to allow them.
 - Sales: start a new sale from the Sales tab or Home, add products to a cart by searching by name, SKU or barcode, and change quantities, including decimals for products sold by weight or volume. The total updates as the cart changes. Completing the sale saves it with a sale number and the price of each product at that moment.
 - Selling a product that tracks stock reduces its stock and shows as a "Sale" entry in its stock history. Only products in stock are offered for sale, quantities cannot go above the stock on hand, and a sale never takes stock below zero. A sale that leaves a product at or below its low stock level triggers the low stock notification.
+- Discounts: in the cart, give a discount on a single product or on the whole sale, as an amount or a percentage. The cart shows the amount taken off and the new total, and the discount is saved with the sale and shown on its details. A discount cannot be larger than the line or the sale it applies to.
 - The Sales tab and Home now show today's sales total, the number of sales today and the most recent sales. Tap a sale to see its items.
 - Prices stored as whole minor units (for example paisa) to avoid rounding errors.
 - Product options in a bottom sheet.
