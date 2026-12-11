@@ -11,7 +11,7 @@ On every launch the app:
 
 ## Tables
 
-The schema below is the result of migrations 1 to 9.
+The schema below is the result of migrations 1 to 10.
 
 ```
 owners ──< businesses ──< categories >── category_templates
@@ -154,7 +154,9 @@ Business-owned. One row per completed sale. Rows are never edited or deleted.
 | `discount_type` | TEXT | `amount` or `percent` for a discount on the whole sale. Empty when there is none. |
 | `discount_value` | INTEGER | What was entered: minor units for `amount`, hundredths of a percent for `percent`, so 12.5% is 1250. 0 when there is no discount. |
 | `discount_amount` | INTEGER | The discount on the whole sale in minor units. Never more than `subtotal`. |
-| `total` | INTEGER | Amount to pay, in minor units: `subtotal` minus `discount_amount`. |
+| `tax_rate` | INTEGER | The tax rate used for this sale, in hundredths of a percent, so 13% is 1300. 0 when no tax was charged. Copied from the business when the sale is made. |
+| `tax_amount` | INTEGER | Tax in minor units, worked out on `subtotal` minus `discount_amount` and rounded to the nearest minor unit. |
+| `total` | INTEGER | Amount to pay, in minor units: `subtotal` minus `discount_amount` plus `tax_amount`. |
 | `created_at` | TEXT | When the sale was completed. |
 
 ### `sale_items`
@@ -235,6 +237,7 @@ Migrations live in `src/database/migrations/`:
 | 7 | `007_product_low_stock_level.ts` | Adds `products.low_stock_level`, empty for existing products. |
 | 8 | `008_sales.ts` | Adds `sales` and `sale_items`, and `stock_movements.sale_id`, empty for existing movements. |
 | 9 | `009_sale_discounts.ts` | Adds the discount columns to `sales` and `sale_items`. Existing sales have no discount. |
+| 10 | `010_sale_tax.ts` | Adds `sales.tax_rate` and `sales.tax_amount`. Existing sales have no tax. |
 
 How they run (`migrations/index.ts`):
 

@@ -10,6 +10,8 @@ export type Sale = {
   subtotal: number;
   discount: Discount | null;
   discountAmount: number;
+  taxRate: number;
+  taxAmount: number;
   total: number;
   createdAt: string;
 };
@@ -38,6 +40,8 @@ export type NewSale = {
   subtotal: number;
   discount: Discount | null;
   discountAmount: number;
+  taxRate: number;
+  taxAmount: number;
   total: number;
 };
 
@@ -53,4 +57,5 @@ export type SalesSummary = {
   count: number;
   total: number;
   discount: number;
+  tax: number;
 };

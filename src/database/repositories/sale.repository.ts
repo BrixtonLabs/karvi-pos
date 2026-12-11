@@ -20,6 +20,8 @@ function toSale(row: SaleRow): Sale {
     subtotal: row.subtotal,
     discount: toDiscount(row.discount_type, row.discount_value),
     discountAmount: row.discount_amount,
+    taxRate: row.tax_rate,
+    taxAmount: row.tax_amount,
     total: row.total,
     createdAt: row.created_at,
   };
@@ -52,8 +54,8 @@ export async function getNextSaleNumber(db: SqlExecutor, businessId: string): Pr
 export async function createSale(db: SqlExecutor, input: NewSale): Promise<Sale> {
   const id = newId();
   await db.run(
-    `INSERT INTO sales (id, business_id, sale_number, item_count, subtotal, discount_type, discount_value, discount_amount, total, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO sales (id, business_id, sale_number, item_count, subtotal, discount_type, discount_value, discount_amount, tax_rate, tax_amount, total, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       input.businessId,
@@ -63,6 +65,8 @@ export async function createSale(db: SqlExecutor, input: NewSale): Promise<Sale>
       input.discount?.type ?? null,
       input.discount?.value ?? 0,
       input.discountAmount,
+      input.taxRate,
+      input.taxAmount,
       input.total,
       nowIso(),
     ],
@@ -119,9 +123,9 @@ export async function getSalesByBusiness(
 }
 
 export async function getSalesSummary(db: SqlExecutor, businessId: string, fromIso: string, toIso: string): Promise<SalesSummary> {
-  const row = await db.getFirst<{ count: number; total: number | null; discount: number | null }>(
-    "SELECT COUNT(*) AS count, SUM(total) AS total, SUM(discount_amount + (SELECT COALESCE(SUM(i.discount_amount), 0) FROM sale_items i WHERE i.sale_id = sales.id)) AS discount FROM sales WHERE business_id = ? AND created_at >= ? AND created_at < ?",
+  const row = await db.getFirst<{ count: number; total: number | null; discount: number | null; tax: number | null }>(
+    "SELECT COUNT(*) AS count, SUM(total) AS total, SUM(discount_amount + (SELECT COALESCE(SUM(i.discount_amount), 0) FROM sale_items i WHERE i.sale_id = sales.id)) AS discount, SUM(tax_amount) AS tax FROM sales WHERE business_id = ? AND created_at >= ? AND created_at < ?",
     [businessId, fromIso, toIso],
   );
-  return { count: row?.count ?? 0, total: row?.total ?? 0, discount: row?.discount ?? 0 };
+  return { count: row?.count ?? 0, total: row?.total ?? 0, discount: row?.discount ?? 0, tax: row?.tax ?? 0 };
 }

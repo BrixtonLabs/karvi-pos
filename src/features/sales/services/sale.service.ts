@@ -17,6 +17,7 @@ import { BusinessRequiredError } from "@/features/products/services/product.serv
 import { discountAmount, isValidDiscount, type Discount } from "@/lib/discount";
 import { lineTotal, MAX_MINOR_AMOUNT } from "@/lib/money";
 import { MAX_QUANTITY } from "@/lib/quantity";
+import { taxAmount, taxRateOf } from "@/lib/tax";
 
 export class SaleError extends Error {
   constructor(message: string) {
@@ -148,6 +149,11 @@ export async function completeSale(
     const saleDiscountAmount = discountAmount(subtotal, saleDiscount);
     if (saleDiscountAmount === null) throw new SaleError("The discount is more than the total of this sale.");
 
+    const taxRate = taxRateOf(business);
+    const tax = taxAmount(subtotal - saleDiscountAmount, taxRate);
+    const total = subtotal - saleDiscountAmount + (tax ?? 0);
+    if (tax === null || total > MAX_MINOR_AMOUNT) throw new SaleError("The total for this sale is too large.");
+
     const sale = await createSale(tx, {
       businessId,
       saleNumber: await getNextSaleNumber(tx, businessId),
@@ -155,7 +161,9 @@ export async function completeSale(
       subtotal,
       discount: saleDiscountAmount > 0 ? saleDiscount : null,
       discountAmount: saleDiscountAmount,
-      total: subtotal - saleDiscountAmount,
+      taxRate: tax > 0 ? taxRate : 0,
+      taxAmount: tax,
+      total,
     });
 
     const lowStock: ProductWithRelations[] = [];

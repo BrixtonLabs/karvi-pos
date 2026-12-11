@@ -145,8 +145,8 @@ describe("cart totals", () => {
       { product: product({ id: "p-2", sellingPrice: 9550 }), quantity: 1500, discount: null },
     ];
 
-    expect(cartTotals(lines)).toEqual({ lineCount: 2, subtotal: 26325, lineDiscounts: 0, discount: 0, total: 26325, valid: true });
-    expect(cartTotals([])).toEqual({ lineCount: 0, subtotal: 0, lineDiscounts: 0, discount: 0, total: 0, valid: true });
+    expect(cartTotals(lines)).toEqual({ lineCount: 2, subtotal: 26325, lineDiscounts: 0, discount: 0, taxRate: 0, tax: 0, total: 26325, valid: true });
+    expect(cartTotals([])).toEqual({ lineCount: 0, subtotal: 0, lineDiscounts: 0, discount: 0, taxRate: 0, tax: 0, total: 0, valid: true });
   });
 
   it("flags a cart with an amount that is too large", () => {
@@ -167,9 +167,20 @@ describe("cart totals", () => {
       subtotal: 19000,
       lineDiscounts: 3000,
       discount: 1900,
+      taxRate: 0,
+      tax: 0,
       total: 17100,
       valid: true,
     });
+  });
+
+  it("adds tax on what is left after discounts", () => {
+    const lines = [{ product: product(), quantity: 2000, discount: { type: "amount" as const, value: 1000 } }];
+
+    expect(cartTotals(lines, null, 1300)).toMatchObject({ subtotal: 11000, discount: 0, taxRate: 1300, tax: 1430, total: 12430, valid: true });
+    expect(cartTotals(lines, { type: "percent", value: 1000 }, 1300)).toMatchObject({ discount: 1100, tax: 1287, total: 11187 });
+    expect(cartTotals(lines, { type: "percent", value: 10000 }, 1300)).toMatchObject({ taxRate: 0, tax: 0, total: 0, valid: true });
+    expect(cartTotals([], null, 1300)).toMatchObject({ taxRate: 0, tax: 0, total: 0 });
   });
 
   it("flags a discount that is larger than what it applies to", () => {

@@ -131,6 +131,8 @@ export type SaleRow = {
   discount_type: string | null;
   discount_value: number;
   discount_amount: number;
+  tax_rate: number;
+  tax_amount: number;
   total: number;
   created_at: string;
 };

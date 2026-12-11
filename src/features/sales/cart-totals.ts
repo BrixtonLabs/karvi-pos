@@ -1,5 +1,6 @@
 import { discountAmount, type Discount } from "@/lib/discount";
-import { lineTotal } from "@/lib/money";
+import { lineTotal, MAX_MINOR_AMOUNT } from "@/lib/money";
+import { taxAmount } from "@/lib/tax";
 import type { CartLine } from "@/stores/cart-store";
 
 export type CartLineAmounts = {
@@ -13,6 +14,8 @@ export type CartTotals = {
   subtotal: number;
   lineDiscounts: number;
   discount: number | null;
+  taxRate: number;
+  tax: number;
   total: number;
   valid: boolean;
 };
@@ -24,7 +27,7 @@ export function cartLineAmounts(line: CartLine): CartLineAmounts {
   return { gross, discount, total: discount === null ? null : gross - discount };
 }
 
-export function cartTotals(lines: readonly CartLine[], saleDiscount: Discount | null = null): CartTotals {
+export function cartTotals(lines: readonly CartLine[], saleDiscount: Discount | null = null, taxRate = 0): CartTotals {
   let subtotal = 0;
   let lineDiscounts = 0;
   let valid = true;
@@ -39,13 +42,18 @@ export function cartTotals(lines: readonly CartLine[], saleDiscount: Discount | 
     }
   }
   const discount = discountAmount(subtotal, saleDiscount);
+  const taxable = subtotal - (discount ?? 0);
+  const tax = taxAmount(taxable, taxRate);
+  const total = taxable + (tax ?? 0);
   return {
     lineCount: lines.length,
     subtotal,
     lineDiscounts,
     discount,
-    total: subtotal - (discount ?? 0),
-    valid: valid && discount !== null,
+    taxRate: tax !== null && tax > 0 ? taxRate : 0,
+    tax: tax ?? 0,
+    total,
+    valid: valid && discount !== null && tax !== null && total <= MAX_MINOR_AMOUNT,
   };
 }
 

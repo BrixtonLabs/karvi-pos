@@ -48,6 +48,7 @@ describe("migration 009: sale discounts", () => {
       count: 1,
       total: 12000,
       discount: 0,
+      tax: 0,
     });
   });
 
