@@ -1,4 +1,4 @@
-export const STOCK_REASONS = ["opening", "received", "damaged", "expired", "lost", "correction"] as const;
+export const STOCK_REASONS = ["opening", "received", "damaged", "expired", "lost", "correction", "sale"] as const;
 
 export type StockReason = (typeof STOCK_REASONS)[number];
 
@@ -13,6 +13,7 @@ export const STOCK_REASON_LABELS: Record<StockReason, string> = {
   expired: "Expired",
   lost: "Lost",
   correction: "Correction",
+  sale: "Sale",
 };
 
 export const STOCK_DIRECTION_LABELS: Record<StockDirection, string> = {
@@ -37,6 +38,7 @@ export type StockMovement = {
   quantityChange: number;
   quantityAfter: number;
   note: string | null;
+  saleId: string | null;
   createdAt: string;
 };
 
@@ -47,4 +49,5 @@ export type NewStockMovement = {
   quantityChange: number;
   quantityAfter: number;
   note?: string | null;
+  saleId?: string | null;
 };

@@ -16,6 +16,7 @@ function toStockMovement(row: StockMovementRow): StockMovement {
     quantityChange: row.quantity_change,
     quantityAfter: row.quantity_after,
     note: row.note,
+    saleId: row.sale_id,
     createdAt: row.created_at,
   };
 }
@@ -23,9 +24,19 @@ function toStockMovement(row: StockMovementRow): StockMovement {
 export async function createStockMovement(db: SqlExecutor, input: NewStockMovement): Promise<StockMovement> {
   const id = newId();
   await db.run(
-    `INSERT INTO stock_movements (id, business_id, product_id, reason, quantity_change, quantity_after, note, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, input.businessId, input.productId, input.reason, input.quantityChange, input.quantityAfter, emptyToNull(input.note), nowIso()],
+    `INSERT INTO stock_movements (id, business_id, product_id, reason, quantity_change, quantity_after, note, sale_id, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      id,
+      input.businessId,
+      input.productId,
+      input.reason,
+      input.quantityChange,
+      input.quantityAfter,
+      emptyToNull(input.note),
+      input.saleId ?? null,
+      nowIso(),
+    ],
   );
   const row = await db.getFirst<StockMovementRow>("SELECT * FROM stock_movements WHERE id = ?", [id]);
   if (!row) throw new Error("Stock movement was not saved.");

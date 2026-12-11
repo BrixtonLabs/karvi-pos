@@ -55,3 +55,13 @@ export function formatMoney(minor: number, currency: string): string {
   const amount = decimals === 0 || /^0+$/.test(fraction) ? grouped : `${grouped}.${fraction}`;
   return `${sign}${symbol ? `${symbol} ` : ""}${amount}`;
 }
+
+const QUANTITY_SCALE = 1000;
+
+export function lineTotal(unitPrice: number, quantity: number): number | null {
+  if (!Number.isSafeInteger(unitPrice) || !Number.isSafeInteger(quantity) || unitPrice < 0 || quantity < 0) return null;
+  const scale = BigInt(QUANTITY_SCALE);
+  const total = (BigInt(unitPrice) * BigInt(quantity) + scale / BigInt(2)) / scale;
+  if (total > BigInt(MAX_MINOR_AMOUNT)) return null;
+  return Number(total);
+}
