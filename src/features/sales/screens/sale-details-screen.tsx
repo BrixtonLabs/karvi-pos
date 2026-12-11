@@ -17,6 +17,7 @@ import { withAlpha } from "@/lib/color";
 import { discountLabel } from "@/lib/discount";
 import { formatMoney } from "@/lib/money";
 import { formatQuantity } from "@/lib/quantity";
+import { taxRateLabel } from "@/lib/tax";
 import { useAppStore } from "@/stores/app-store";
 
 import { useSale } from "../hooks/use-sales";
@@ -116,7 +117,7 @@ function SaleDetails({ sale, justCompleted, onBack }: { sale: SaleWithItems; jus
             );
           })}
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
-          {sale.discount && (
+          {(sale.discount || sale.taxAmount > 0) && (
             <>
               <View style={styles.row} accessible accessibilityLabel={`Subtotal ${formatMoney(sale.subtotal, currency)}`}>
                 <AppText tone="secondary" style={styles.rowText}>
@@ -124,14 +125,24 @@ function SaleDetails({ sale, justCompleted, onBack }: { sale: SaleWithItems; jus
                 </AppText>
                 <AppText variant="label">{formatMoney(sale.subtotal, currency)}</AppText>
               </View>
-              <View style={styles.row} accessible accessibilityLabel={`Discount ${formatMoney(sale.discountAmount, currency)}`}>
-                <AppText tone="secondary" style={styles.rowText}>
-                  Discount ({discountLabel(sale.discount, currency)})
-                </AppText>
-                <AppText variant="label" style={{ color: colors.success }}>
-                  − {formatMoney(sale.discountAmount, currency)}
-                </AppText>
-              </View>
+              {sale.discount && (
+                <View style={styles.row} accessible accessibilityLabel={`Discount ${formatMoney(sale.discountAmount, currency)}`}>
+                  <AppText tone="secondary" style={styles.rowText}>
+                    Discount ({discountLabel(sale.discount, currency)})
+                  </AppText>
+                  <AppText variant="label" style={{ color: colors.success }}>
+                    − {formatMoney(sale.discountAmount, currency)}
+                  </AppText>
+                </View>
+              )}
+              {sale.taxAmount > 0 && (
+                <View style={styles.row} accessible accessibilityLabel={`Tax ${taxRateLabel(sale.taxRate)}, ${formatMoney(sale.taxAmount, currency)}`}>
+                  <AppText tone="secondary" style={styles.rowText}>
+                    Tax ({taxRateLabel(sale.taxRate)})
+                  </AppText>
+                  <AppText variant="label">+ {formatMoney(sale.taxAmount, currency)}</AppText>
+                </View>
+              )}
               <View style={[styles.divider, { backgroundColor: colors.border }]} />
             </>
           )}

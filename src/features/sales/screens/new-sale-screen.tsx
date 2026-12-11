@@ -26,6 +26,7 @@ import { withAlpha } from "@/lib/color";
 import { discountLabel } from "@/lib/discount";
 import { formatMoney } from "@/lib/money";
 import { formatQuantity } from "@/lib/quantity";
+import { taxRateLabel, taxRateOf } from "@/lib/tax";
 import { useAppStore } from "@/stores/app-store";
 import { useCartStore, type CartLine } from "@/stores/cart-store";
 import { useSaleStore } from "@/stores/sale-store";
@@ -56,6 +57,7 @@ export function NewSaleScreen() {
   const insets = useSafeAreaInsets();
   const currency = useAppStore((state) => state.activeBusiness?.currency ?? "NPR");
   const stockTrackingEnabled = useAppStore((state) => state.activeBusiness?.stockTrackingEnabled ?? false);
+  const taxRate = useAppStore((state) => taxRateOf(state.activeBusiness));
   const lines = useCartStore((state) => state.lines);
   const add = useCartStore((state) => state.add);
   const setQuantity = useCartStore((state) => state.setQuantity);
@@ -81,7 +83,7 @@ export function NewSaleScreen() {
     inStock: stockTrackingEnabled,
   });
 
-  const totals = cartTotals(lines, saleDiscount);
+  const totals = cartTotals(lines, saleDiscount, taxRate);
   const showCart = reviewing && lines.length > 0;
   const quantities = new Map(lines.map((line) => [line.product.id, line.quantity]));
   const overStock = lines.some((line) => exceedsStock(line, stockTrackingEnabled));
@@ -284,6 +286,14 @@ export function NewSaleScreen() {
                 </AppText>
               )}
             </View>
+            {totals.taxRate > 0 && (
+              <View style={styles.summaryRow} accessible accessibilityLabel={`Tax ${taxRateLabel(totals.taxRate)}, ${formatMoney(totals.tax, currency)}`}>
+                <AppText variant="caption" tone="secondary">
+                  Tax ({taxRateLabel(totals.taxRate)})
+                </AppText>
+                <AppText variant="label">+ {formatMoney(totals.tax, currency)}</AppText>
+              </View>
+            )}
             {saleDiscount && totals.discount === null && (
               <AppText variant="caption" accessibilityRole="alert" style={{ color: colors.danger }}>
                 The discount is more than the subtotal. Change or remove it to complete the sale.
@@ -294,6 +304,7 @@ export function NewSaleScreen() {
         <View accessible accessibilityLabel={`Total ${formatMoney(totals.total, currency)}, ${itemsLabel}`}>
           <AppText variant="caption" tone="secondary">
             Total · {itemsLabel}
+            {!showCart && totals.taxRate > 0 ? ` · incl. ${taxRateLabel(totals.taxRate)} tax` : ""}
           </AppText>
           <AppText variant="title">{formatMoney(totals.total, currency)}</AppText>
         </View>
