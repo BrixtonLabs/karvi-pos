@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LoadingSpinner } from "@/components/feedback/loading-spinner";
 import { AppText, Button, Card, EmptyState, IconButton } from "@/components/ui";
 import { Radius, Spacing } from "@/constants/spacing";
-import { paymentLabel } from "@/domain/payment";
+import { paymentLabel, PAYMENT_METHOD_LABELS } from "@/domain/payment";
 import type { SaleWithItems } from "@/domain/sale";
 import { formatDateTime } from "@/features/products/utils/product-formatters";
 import { useThemeColors } from "@/hooks/use-theme-colors";
@@ -57,6 +57,7 @@ function SaleDetails({ sale, justCompleted, onBack }: { sale: SaleWithItems; jus
   const currency = useAppStore((state) => state.activeBusiness?.currency ?? "NPR");
   const total = formatMoney(sale.total, currency);
   const paidBy = paymentLabel({ method: sale.paymentMethod, wallet: sale.wallet, bankName: sale.bankName });
+  const paidInto = sale.paymentMethod === "bank_transfer" ? sale.bankName : null;
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -158,10 +159,17 @@ function SaleDetails({ sale, justCompleted, onBack }: { sale: SaleWithItems; jus
           </View>
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
           <View style={styles.row} accessible accessibilityLabel={`Paid by ${paidBy}`}>
-            <AppText tone="secondary" style={styles.rowText}>
-              Paid by
-            </AppText>
-            <AppText variant="label">{paidBy}</AppText>
+            <AppText tone="secondary">Paid by</AppText>
+            <View style={styles.paidBy}>
+              <AppText variant="label" style={styles.alignEnd}>
+                {paidInto ? PAYMENT_METHOD_LABELS.bank_transfer : paidBy}
+              </AppText>
+              {paidInto && (
+                <AppText variant="caption" tone="secondary" style={styles.alignEnd}>
+                  {paidInto}
+                </AppText>
+              )}
+            </View>
           </View>
         </Card>
       </ScrollView>
@@ -232,6 +240,15 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     gap: Spacing.xxs,
+  },
+  paidBy: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: "flex-end",
+    gap: Spacing.xxs,
+  },
+  alignEnd: {
+    textAlign: "right",
   },
   divider: {
     height: StyleSheet.hairlineWidth,
