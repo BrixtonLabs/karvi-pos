@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LoadingSpinner } from "@/components/feedback/loading-spinner";
 import { AppText, Button, Card, EmptyState, IconButton } from "@/components/ui";
 import { Radius, Spacing } from "@/constants/spacing";
+import { paymentLabel } from "@/domain/payment";
 import type { SaleWithItems } from "@/domain/sale";
 import { formatDateTime } from "@/features/products/utils/product-formatters";
 import { useThemeColors } from "@/hooks/use-theme-colors";
@@ -55,6 +56,7 @@ function SaleDetails({ sale, justCompleted, onBack }: { sale: SaleWithItems; jus
   const insets = useSafeAreaInsets();
   const currency = useAppStore((state) => state.activeBusiness?.currency ?? "NPR");
   const total = formatMoney(sale.total, currency);
+  const paidBy = paymentLabel(sale.paymentMethod, sale.bankName);
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -153,6 +155,13 @@ function SaleDetails({ sale, justCompleted, onBack }: { sale: SaleWithItems; jus
             <AppText variant="heading" tone="primary">
               {total}
             </AppText>
+          </View>
+          <View style={[styles.divider, { backgroundColor: colors.border }]} />
+          <View style={styles.row} accessible accessibilityLabel={`Paid by ${paidBy}`}>
+            <AppText tone="secondary" style={styles.rowText}>
+              Paid by
+            </AppText>
+            <AppText variant="label">{paidBy}</AppText>
           </View>
         </Card>
       </ScrollView>
