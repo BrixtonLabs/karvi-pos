@@ -13,6 +13,7 @@ import {
   restoreProduct,
   updateProduct,
 } from "@/database/repositories/product.repository";
+import { createStockMovement } from "@/database/repositories/stock-movement.repository";
 import { getUnitById } from "@/database/repositories/unit.repository";
 import type { Database, SqlExecutor } from "@/database/types/database.types";
 import type { Business } from "@/domain/business";
@@ -157,6 +158,15 @@ export async function addProduct(db: Database, businessId: string, input: Produc
       ...toChanges(values),
       stockQuantity: values.trackStock ? values.openingStock : 0,
     }).catch(translateConstraintError);
+    if (created.stockQuantity > 0) {
+      await createStockMovement(tx, {
+        businessId,
+        productId: created.id,
+        reason: "opening",
+        quantityChange: created.stockQuantity,
+        quantityAfter: created.stockQuantity,
+      });
+    }
     return getOwnedProduct(tx, businessId, created.id);
   });
 }
