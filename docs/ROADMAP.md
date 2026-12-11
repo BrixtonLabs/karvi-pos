@@ -28,7 +28,7 @@ This roadmap shows what exists in Karvi today and what is planned. It has no del
 ## 3. Inventory Management 🚧
 
 - ✅ Stock quantities per product, with an opening stock when adding a product.
-- 📋 Stock adjustments with a reason and history.
+- ✅ Stock adjustments with a reason and history.
 - 📋 Low stock alerts, using the existing business preference.
 
 ## 4. POS and Sales 📋

@@ -13,6 +13,7 @@ import { LoadingSpinner } from "@/components/feedback/loading-spinner";
 import { AppText, Button, Card, EmptyState, IconButton } from "@/components/ui";
 import { Radius, Spacing } from "@/constants/spacing";
 import type { ProductWithRelations } from "@/domain/product";
+import { StockHistory } from "@/features/stock/components/stock-history";
 import { useThemeColors } from "@/hooks/use-theme-colors";
 import { withAlpha } from "@/lib/color";
 import { formatMoney } from "@/lib/money";
@@ -65,6 +66,8 @@ function ProductDetails({ product, onBack }: { product: ProductWithRelations; on
   const [busy, setBusy] = useState<"archive" | "delete" | null>(null);
 
   const edit = () => router.push({ pathname: "/product/[id]/edit", params: { id: product.id } });
+  const adjustStock = () => router.push({ pathname: "/product/[id]/adjust-stock", params: { id: product.id } });
+  const stockShown = showsStock(business, product);
 
   const runArchive = async (archived: boolean) => {
     setBusy("archive");
@@ -117,7 +120,7 @@ function ProductDetails({ product, onBack }: { product: ProductWithRelations; on
     ["Cost price", product.costPrice > 0 ? formatMoney(product.costPrice, currency) : "Not set"],
     ["Selling price", formatMoney(product.sellingPrice, currency)],
     ["Stock tracking", product.trackStock ? "On" : "Off"],
-    ...(showsStock(business, product) ? [["Stock on hand", stockLabel(product)] satisfies [string, string]] : []),
+    ...(stockShown ? [["Stock on hand", stockLabel(product)] satisfies [string, string]] : []),
     ["Created", formatDateTime(product.createdAt)],
     ["Last updated", formatDateTime(product.updatedAt)],
   ];
@@ -177,6 +180,8 @@ function ProductDetails({ product, onBack }: { product: ProductWithRelations; on
             </Fragment>
           ))}
         </Card>
+
+        {stockShown && <StockHistory product={product} onAdjust={product.isActive ? adjustStock : undefined} />}
       </ScrollView>
 
       <View

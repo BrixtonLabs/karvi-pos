@@ -18,6 +18,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Business profile and personal info editing from the More tab.
 - Product management: list, search by name, SKU or barcode, filter by status and category, add, edit, view details, archive, restore and delete archived products.
 - Stock quantities per product: set an opening stock when adding a product, and see the stock on hand on the product list and the product details screen. Stock only shows when stock tracking is on for the business and the product. Existing products start at zero.
+- Stock adjustments: add or remove stock for a product with a reason (received, damaged, expired, lost or correction) and an optional note, from the product details screen or the product options sheet. Stock cannot go below zero.
+- Stock history on the product details screen, showing every change with its date, quantity, reason and the stock afterwards. Opening stock is recorded as the first entry. Products with stock history can be archived but not deleted.
 - Prices stored as whole minor units (for example paisa) to avoid rounding errors.
 - Product options in a bottom sheet.
 - Light, dark and system themes, remembered between launches.

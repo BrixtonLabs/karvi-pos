@@ -264,6 +264,16 @@ export function restoreProduct(db: SqlExecutor, businessId: string, id: string):
   return setActive(db, businessId, id, true);
 }
 
+export async function setProductStockQuantity(db: SqlExecutor, businessId: string, id: string, stockQuantity: number): Promise<void> {
+  const result = await db.run("UPDATE products SET stock_quantity = ?, updated_at = ? WHERE id = ? AND business_id = ?", [
+    stockQuantity,
+    nowIso(),
+    id,
+    businessId,
+  ]);
+  if (result.changes === 0) throw new Error(`Product ${id} not found.`);
+}
+
 export async function countProductReferences(db: SqlExecutor, productId: string): Promise<number> {
   const references = await db.getAll<{ table_name: string; column_name: string }>(
     `SELECT m.name AS table_name, f."from" AS column_name

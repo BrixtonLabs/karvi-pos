@@ -66,6 +66,11 @@ export function ProductsScreen() {
     [router],
   );
 
+  const adjustStock = useCallback(
+    (product: ProductWithRelations) => router.push({ pathname: "/product/[id]/adjust-stock", params: { id: product.id } }),
+    [router],
+  );
+
   const changeArchived = useCallback(
     async (product: ProductWithRelations, archived: boolean) => {
       try {
@@ -99,6 +104,7 @@ export function ProductsScreen() {
     onEdit: editProduct,
     onArchive: confirmArchive,
     onRestore: restoreProduct,
+    onAdjustStock: stockTrackingEnabled ? adjustStock : undefined,
   });
 
   const renderItem = useCallback(

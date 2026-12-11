@@ -102,7 +102,7 @@ Validation happens in two places:
 1. **Zod schemas** in `src/features/*/schemas` validate and normalise form input. The same schemas drive React Hook Form in the UI and are re-checked in services, so invalid data cannot be saved through any path.
 2. **SQLite constraints** (`NOT NULL`, `CHECK`, foreign keys, unique indexes) are the last line of defence.
 
-Money is handled as integer minor units (for example paisa for NPR) using `src/lib/money.ts`, so prices never suffer floating-point rounding. Stock quantities follow the same idea: they are integers in thousandths of a unit, handled by `src/lib/quantity.ts`, so 1.5 kg is stored as 1500.
+Money is handled as integer minor units (for example paisa for NPR) using `src/lib/money.ts`, so prices never suffer floating-point rounding. Stock quantities follow the same idea: they are integers in thousandths of a unit, handled by `src/lib/quantity.ts`, so 1.5 kg is stored as 1500. Stock only changes through the stock service in `src/features/stock/`, which records a movement for every change.
 
 ## Offline-First Design
 
