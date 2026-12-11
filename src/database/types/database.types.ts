@@ -108,3 +108,14 @@ export type ProductWithRelationsRow = ProductRow & {
   unit_name: string | null;
   unit_symbol: string | null;
 };
+
+export type StockMovementRow = {
+  id: string;
+  business_id: string;
+  product_id: string;
+  reason: string;
+  quantity_change: number;
+  quantity_after: number;
+  note: string | null;
+  created_at: string;
+};
