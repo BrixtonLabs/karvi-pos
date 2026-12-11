@@ -66,7 +66,7 @@ function SaleDetails({ sale, justCompleted, onBack }: { sale: SaleWithItems; jus
   const canReturn = sale.items.some((item) => item.returnedQuantity < item.quantity);
 
   const [busy, setBusy] = useState<"share" | "download" | null>(null);
-  const receiptBusiness = { name: business?.name ?? "Karvi", currency, phone: business?.phone, address: business?.address };
+  const receiptBusiness = { name: business?.name ?? "Karvi", currency, phone: business?.phone, email: business?.email, address: business?.address };
 
   const share = async () => {
     if (busy) return;

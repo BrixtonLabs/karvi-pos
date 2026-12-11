@@ -5,23 +5,31 @@ import { Platform } from "react-native";
 
 import type { SaleWithItems } from "@/domain/sale";
 
-import { RECEIPT_PAGE, receiptFileName, saleReceiptHtml, type ReceiptBusiness } from "./receipt-html";
+import { RECEIPT_WIDTH, receiptFileName, receiptPageHeight, saleReceiptHtml, type ReceiptBusiness } from "./receipt-html";
 
 const PDF = { mimeType: "application/pdf", UTI: "com.adobe.pdf" } as const;
 
 export type ReceiptDownload = { status: "saved"; folder: string } | { status: "shared" } | { status: "cancelled" };
 
+type ReceiptPdf = { file: File; base64: string };
+
 function isCancelled(error: unknown) {
   return error instanceof Error && /cancel/i.test(error.message);
 }
 
-async function createReceiptPdf(sale: SaleWithItems, business: ReceiptBusiness): Promise<File> {
-  const { uri } = await Print.printToFileAsync({ html: saleReceiptHtml(sale, business), width: RECEIPT_PAGE.width, height: RECEIPT_PAGE.height });
-  const file = new File(uri);
-  const named = new File(Paths.cache, receiptFileName(sale.saleNumber));
-  if (named.exists) named.delete();
-  await file.move(named);
-  return file;
+async function createReceiptPdf(sale: SaleWithItems, business: ReceiptBusiness): Promise<ReceiptPdf> {
+  const { base64 } = await Print.printToFileAsync({
+    html: saleReceiptHtml(sale, business),
+    width: RECEIPT_WIDTH,
+    height: receiptPageHeight(sale),
+    base64: true,
+  });
+  if (!base64) throw new Error("The receipt PDF could not be created.");
+  const file = new File(Paths.cache, receiptFileName(sale.saleNumber));
+  if (file.exists) file.delete();
+  file.create();
+  await file.write(base64, { encoding: "base64" });
+  return { file, base64 };
 }
 
 async function sharePdf(file: File, saleNumber: number) {
@@ -30,13 +38,14 @@ async function sharePdf(file: File, saleNumber: number) {
 }
 
 export async function shareReceipt(sale: SaleWithItems, business: ReceiptBusiness): Promise<void> {
-  await sharePdf(await createReceiptPdf(sale, business), sale.saleNumber);
+  const { file } = await createReceiptPdf(sale, business);
+  await sharePdf(file, sale.saleNumber);
 }
 
 export async function downloadReceipt(sale: SaleWithItems, business: ReceiptBusiness): Promise<ReceiptDownload> {
-  const file = await createReceiptPdf(sale, business);
+  const pdf = await createReceiptPdf(sale, business);
   if (Platform.OS !== "android") {
-    await sharePdf(file, sale.saleNumber);
+    await sharePdf(pdf.file, sale.saleNumber);
     return { status: "shared" };
   }
 
@@ -48,6 +57,6 @@ export async function downloadReceipt(sale: SaleWithItems, business: ReceiptBusi
     throw error;
   }
   const target = folder.createFile(receiptFileName(sale.saleNumber), PDF.mimeType);
-  await target.write(await file.bytes());
+  await target.write(pdf.base64, { encoding: "base64" });
   return { status: "saved", folder: folder.name };
 }
