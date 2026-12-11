@@ -1,5 +1,5 @@
 import { isDiscountType, type Discount } from "@/lib/discount";
-import { isPaymentMethod, type AccountTotal, type PaymentMethod } from "@/domain/payment";
+import { isPaymentMethod, isWallet, type AccountTotal, type PaymentMethod, type Wallet } from "@/domain/payment";
 import type { NewSale, NewSaleItem, Sale, SaleItem, SalesSummary } from "@/domain/sale";
 
 import type { SaleItemRow, SaleWithBankRow, SqlExecutor } from "../types/database.types";
@@ -18,6 +18,10 @@ export function toPaymentMethod(value: string): PaymentMethod {
   return isPaymentMethod(value) ? value : "cash";
 }
 
+export function toWallet(value: string | null): Wallet | null {
+  return isWallet(value) ? value : null;
+}
+
 function toSale(row: SaleWithBankRow): Sale {
   return {
     id: row.id,
@@ -31,6 +35,7 @@ function toSale(row: SaleWithBankRow): Sale {
     taxAmount: row.tax_amount,
     total: row.total,
     paymentMethod: toPaymentMethod(row.payment_method),
+    wallet: toWallet(row.wallet),
     bankId: row.bank_id,
     bankName: row.bank_name,
     createdAt: row.created_at,
@@ -64,8 +69,8 @@ export async function getNextSaleNumber(db: SqlExecutor, businessId: string): Pr
 export async function createSale(db: SqlExecutor, input: NewSale): Promise<Sale> {
   const id = newId();
   await db.run(
-    `INSERT INTO sales (id, business_id, sale_number, item_count, subtotal, discount_type, discount_value, discount_amount, tax_rate, tax_amount, total, payment_method, bank_id, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO sales (id, business_id, sale_number, item_count, subtotal, discount_type, discount_value, discount_amount, tax_rate, tax_amount, total, payment_method, wallet, bank_id, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       input.businessId,
@@ -79,6 +84,7 @@ export async function createSale(db: SqlExecutor, input: NewSale): Promise<Sale>
       input.taxAmount,
       input.total,
       input.paymentMethod,
+      input.wallet,
       input.bankId,
       nowIso(),
     ],
@@ -147,11 +153,11 @@ export async function getSaleTotalsByAccount(
   businessId: string,
   range?: { from: string; to: string },
 ): Promise<AccountTotal[]> {
-  const rows = await db.getAll<{ payment_method: string; bank_id: string | null; total: number }>(
-    `SELECT payment_method, bank_id, SUM(total) AS total FROM sales
+  const rows = await db.getAll<{ payment_method: string; wallet: string | null; bank_id: string | null; total: number }>(
+    `SELECT payment_method, wallet, bank_id, SUM(total) AS total FROM sales
      WHERE business_id = ?${range ? " AND created_at >= ? AND created_at < ?" : ""}
-     GROUP BY payment_method, bank_id`,
+     GROUP BY payment_method, wallet, bank_id`,
     range ? [businessId, range.from, range.to] : [businessId],
   );
-  return rows.map((row) => ({ method: toPaymentMethod(row.payment_method), bankId: row.bank_id, total: row.total }));
+  return rows.map((row) => ({ method: toPaymentMethod(row.payment_method), wallet: toWallet(row.wallet), bankId: row.bank_id, total: row.total }));
 }

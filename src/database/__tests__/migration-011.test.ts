@@ -46,54 +46,69 @@ describe("migration 011: sale payments", () => {
 
   afterEach(() => db.close());
 
-  async function addBank(id: string, name: string) {
+  async function addBank(id: string, name: string, accountNumber: string | null) {
     await db.run(
-      "INSERT INTO banks (id, business_id, name, account_number, is_active, created_at, updated_at) VALUES (?, 'biz-1', ?, NULL, 1, ?, ?)",
-      [id, name, T, T],
+      "INSERT INTO banks (id, business_id, name, account_number, is_active, created_at, updated_at) VALUES (?, 'biz-1', ?, ?, 1, ?, ?)",
+      [id, name, accountNumber, T, T],
     );
   }
 
   it("upgrades to at least version 11 and records existing sales as cash", async () => {
     expect(Number(await getMetadata(db, METADATA_KEYS.databaseVersion))).toBeGreaterThanOrEqual(11);
-    expect(await getSaleById(db, "biz-1", "s-1")).toMatchObject({ total: 10000, paymentMethod: "cash", bankId: null, bankName: null });
+    expect(await getSaleById(db, "biz-1", "s-1")).toMatchObject({ total: 10000, paymentMethod: "cash", wallet: null, bankId: null, bankName: null });
   });
 
-  it("only accepts known payment methods and needs a bank exactly for bank transfers", async () => {
-    await addBank("bank-1", "Nabil Bank");
+  it("only accepts known payment methods, a wallet exactly for wallets and a bank exactly for bank transfers", async () => {
+    await addBank("bank-1", "Nabil Bank", null);
+    const update = (sql: string) => db.run(`UPDATE sales SET ${sql} WHERE id = 's-1'`);
 
-    await expect(db.run("UPDATE sales SET payment_method = 'card' WHERE id = 's-1'")).rejects.toThrow(/CHECK/);
-    await expect(db.run("UPDATE sales SET payment_method = 'bank_transfer' WHERE id = 's-1'")).rejects.toThrow(/CHECK/);
-    await expect(db.run("UPDATE sales SET bank_id = 'bank-1' WHERE id = 's-1'")).rejects.toThrow(/CHECK/);
-    await expect(db.run("UPDATE sales SET payment_method = 'bank_transfer', bank_id = 'missing' WHERE id = 's-1'")).rejects.toThrow(/FOREIGN KEY/);
-    await expect(db.run("UPDATE sales SET payment_method = 'bank_transfer', bank_id = 'bank-1' WHERE id = 's-1'")).resolves.toMatchObject({ changes: 1 });
+    await expect(update("payment_method = 'online'")).rejects.toThrow(/CHECK/);
+    await expect(update("payment_method = 'wallet'")).rejects.toThrow(/CHECK/);
+    await expect(update("payment_method = 'wallet', wallet = 'paypal'")).rejects.toThrow(/CHECK/);
+    await expect(update("wallet = 'esewa'")).rejects.toThrow(/CHECK/);
+    await expect(update("payment_method = 'bank_transfer'")).rejects.toThrow(/CHECK/);
+    await expect(update("bank_id = 'bank-1'")).rejects.toThrow(/CHECK/);
+    await expect(update("payment_method = 'bank_transfer', bank_id = 'missing'")).rejects.toThrow(/FOREIGN KEY/);
+    await expect(update("payment_method = 'wallet', wallet = 'khalti'")).resolves.toMatchObject({ changes: 1 });
+    expect(await getSaleById(db, "biz-1", "s-1")).toMatchObject({ paymentMethod: "wallet", wallet: "khalti" });
+    await expect(update("payment_method = 'bank_transfer', wallet = NULL, bank_id = 'bank-1'")).resolves.toMatchObject({ changes: 1 });
     expect(await getSaleById(db, "biz-1", "s-1")).toMatchObject({ paymentMethod: "bank_transfer", bankId: "bank-1", bankName: "Nabil Bank" });
   });
 
-  it("keeps bank names unique per business, ignoring case", async () => {
-    await addBank("bank-1", "Nabil Bank");
-    await expect(addBank("bank-2", "nabil bank")).rejects.toThrow(/UNIQUE/);
+  it("keeps each bank account unique per business, ignoring case", async () => {
+    await addBank("bank-1", "Nabil Bank", "111");
+    await addBank("bank-2", "Nabil Bank", "222");
+    await addBank("bank-3", "Nabil Bank", null);
+    await expect(addBank("bank-4", "nabil bank", "111")).rejects.toThrow(/UNIQUE/);
+    await expect(addBank("bank-5", "NABIL BANK", null)).rejects.toThrow(/UNIQUE/);
   });
 
-  it("checks balance adjustments", async () => {
-    await addBank("bank-1", "Nabil Bank");
-    const insert = (method: string, bankId: string | null, amount: number) =>
-      db.run("INSERT INTO balance_adjustments (id, business_id, method, bank_id, amount, note, created_at) VALUES (lower(hex(randomblob(16))), 'biz-1', ?, ?, ?, NULL, ?)", [
-        method,
-        bankId,
-        amount,
-        T,
-      ]);
+  it("checks balance adjustments and allows one opening balance per account", async () => {
+    await addBank("bank-1", "Nabil Bank", null);
+    const insert = (kind: string, method: string, wallet: string | null, bankId: string | null, amount: number) =>
+      db.run(
+        "INSERT INTO balance_adjustments (id, business_id, kind, method, wallet, bank_id, amount, note, created_at) VALUES (lower(hex(randomblob(16))), 'biz-1', ?, ?, ?, ?, ?, NULL, ?)",
+        [kind, method, wallet, bankId, amount, T],
+      );
 
-    await expect(insert("cash", null, 0)).rejects.toThrow(/CHECK/);
-    await expect(insert("cash", "bank-1", 500)).rejects.toThrow(/CHECK/);
-    await expect(insert("bank_transfer", null, 500)).rejects.toThrow(/CHECK/);
-    await expect(insert("cash", null, -500)).resolves.toMatchObject({ changes: 1 });
-    await expect(insert("bank_transfer", "bank-1", 500)).resolves.toMatchObject({ changes: 1 });
+    await expect(insert("adjustment", "cash", null, null, 0)).rejects.toThrow(/CHECK/);
+    await expect(insert("opening", "cash", null, null, -5)).rejects.toThrow(/CHECK/);
+    await expect(insert("adjustment", "cash", "esewa", null, 5)).rejects.toThrow(/CHECK/);
+    await expect(insert("adjustment", "wallet", null, null, 5)).rejects.toThrow(/CHECK/);
+    await expect(insert("adjustment", "wallet", "paypal", null, 5)).rejects.toThrow(/CHECK/);
+    await expect(insert("adjustment", "cash", null, "bank-1", 5)).rejects.toThrow(/CHECK/);
+    await expect(insert("adjustment", "bank_transfer", null, null, 5)).rejects.toThrow(/CHECK/);
+    await expect(insert("adjustment", "cash", null, null, -500)).resolves.toMatchObject({ changes: 1 });
+    await expect(insert("opening", "wallet", "esewa", null, 500)).resolves.toMatchObject({ changes: 1 });
+    await expect(insert("opening", "wallet", "khalti", null, 500)).resolves.toMatchObject({ changes: 1 });
+    await expect(insert("opening", "wallet", "esewa", null, 700)).rejects.toThrow(/UNIQUE/);
+    await expect(insert("opening", "bank_transfer", null, "bank-1", 500)).resolves.toMatchObject({ changes: 1 });
+    await expect(insert("opening", "bank_transfer", null, "bank-1", 500)).rejects.toThrow(/UNIQUE/);
   });
 
   it("is not applied twice", async () => {
     await expect(initializeDatabase(db)).resolves.toBeDefined();
-    const columns = await db.getAll<{ name: string }>("SELECT name FROM pragma_table_info('sales') WHERE name IN ('payment_method', 'bank_id')");
-    expect(columns).toHaveLength(2);
+    const columns = await db.getAll<{ name: string }>("SELECT name FROM pragma_table_info('sales') WHERE name IN ('payment_method', 'wallet', 'bank_id')");
+    expect(columns).toHaveLength(3);
   });
 });

@@ -135,6 +135,7 @@ export type SaleRow = {
   tax_amount: number;
   total: number;
   payment_method: string;
+  wallet: string | null;
   bank_id: string | null;
   created_at: string;
 };
@@ -156,7 +157,9 @@ export type BankRow = {
 export type BalanceAdjustmentRow = {
   id: string;
   business_id: string;
+  kind: string;
   method: string;
+  wallet: string | null;
   bank_id: string | null;
   amount: number;
   note: string | null;

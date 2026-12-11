@@ -25,8 +25,11 @@ export async function getBanksByBusiness(db: SqlExecutor, businessId: string): P
   return rows.map(toBank);
 }
 
-export async function findBankByName(db: SqlExecutor, businessId: string, name: string): Promise<Bank | null> {
-  const row = await db.getFirst<BankRow>("SELECT * FROM banks WHERE business_id = ? AND name = ? COLLATE NOCASE", [businessId, name.trim()]);
+export async function findBankAccount(db: SqlExecutor, businessId: string, name: string, accountNumber: string | null): Promise<Bank | null> {
+  const row = await db.getFirst<BankRow>(
+    "SELECT * FROM banks WHERE business_id = ? AND name = ? COLLATE NOCASE AND COALESCE(account_number, '') = ?",
+    [businessId, name.trim(), accountNumber ?? ""],
+  );
   return row ? toBank(row) : null;
 }
 
