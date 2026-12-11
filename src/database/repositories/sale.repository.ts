@@ -1,3 +1,4 @@
+import { isDiscountType, type Discount } from "@/lib/discount";
 import type { NewSale, NewSaleItem, Sale, SaleItem, SalesSummary } from "@/domain/sale";
 
 import type { SaleItemRow, SaleRow, SqlExecutor } from "../types/database.types";
@@ -6,6 +7,10 @@ import { newId, nowIso } from "../utils";
 export const DEFAULT_SALES_PAGE_SIZE = 20;
 const MAX_SALES_PAGE_SIZE = 200;
 
+function toDiscount(type: string | null, value: number): Discount | null {
+  return isDiscountType(type) && value > 0 ? { type, value } : null;
+}
+
 function toSale(row: SaleRow): Sale {
   return {
     id: row.id,
@@ -13,6 +18,8 @@ function toSale(row: SaleRow): Sale {
     saleNumber: row.sale_number,
     itemCount: row.item_count,
     subtotal: row.subtotal,
+    discount: toDiscount(row.discount_type, row.discount_value),
+    discountAmount: row.discount_amount,
     total: row.total,
     createdAt: row.created_at,
   };
@@ -28,6 +35,8 @@ function toSaleItem(row: SaleItemRow): SaleItem {
     quantity: row.quantity,
     unitPrice: row.unit_price,
     costPrice: row.cost_price,
+    discount: toDiscount(row.discount_type, row.discount_value),
+    discountAmount: row.discount_amount,
     lineTotal: row.line_total,
     position: row.position,
   };
@@ -43,9 +52,20 @@ export async function getNextSaleNumber(db: SqlExecutor, businessId: string): Pr
 export async function createSale(db: SqlExecutor, input: NewSale): Promise<Sale> {
   const id = newId();
   await db.run(
-    `INSERT INTO sales (id, business_id, sale_number, item_count, subtotal, total, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [id, input.businessId, input.saleNumber, input.itemCount, input.subtotal, input.total, nowIso()],
+    `INSERT INTO sales (id, business_id, sale_number, item_count, subtotal, discount_type, discount_value, discount_amount, total, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      id,
+      input.businessId,
+      input.saleNumber,
+      input.itemCount,
+      input.subtotal,
+      input.discount?.type ?? null,
+      input.discount?.value ?? 0,
+      input.discountAmount,
+      input.total,
+      nowIso(),
+    ],
   );
   const created = await getSaleById(db, input.businessId, id);
   if (!created) throw new Error("Sale was not saved.");
@@ -54,8 +74,8 @@ export async function createSale(db: SqlExecutor, input: NewSale): Promise<Sale>
 
 export async function createSaleItem(db: SqlExecutor, input: NewSaleItem): Promise<void> {
   await db.run(
-    `INSERT INTO sale_items (id, sale_id, product_id, product_name, unit_symbol, quantity, unit_price, cost_price, line_total, position)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO sale_items (id, sale_id, product_id, product_name, unit_symbol, quantity, unit_price, cost_price, discount_type, discount_value, discount_amount, line_total, position)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       newId(),
       input.saleId,
@@ -65,6 +85,9 @@ export async function createSaleItem(db: SqlExecutor, input: NewSaleItem): Promi
       input.quantity,
       input.unitPrice,
       input.costPrice,
+      input.discount?.type ?? null,
+      input.discount?.value ?? 0,
+      input.discountAmount,
       input.lineTotal,
       input.position,
     ],
@@ -96,9 +119,9 @@ export async function getSalesByBusiness(
 }
 
 export async function getSalesSummary(db: SqlExecutor, businessId: string, fromIso: string, toIso: string): Promise<SalesSummary> {
-  const row = await db.getFirst<{ count: number; total: number | null }>(
-    "SELECT COUNT(*) AS count, SUM(total) AS total FROM sales WHERE business_id = ? AND created_at >= ? AND created_at < ?",
+  const row = await db.getFirst<{ count: number; total: number | null; discount: number | null }>(
+    "SELECT COUNT(*) AS count, SUM(total) AS total, SUM(discount_amount + (SELECT COALESCE(SUM(i.discount_amount), 0) FROM sale_items i WHERE i.sale_id = sales.id)) AS discount FROM sales WHERE business_id = ? AND created_at >= ? AND created_at < ?",
     [businessId, fromIso, toIso],
   );
-  return { count: row?.count ?? 0, total: row?.total ?? 0 };
+  return { count: row?.count ?? 0, total: row?.total ?? 0, discount: row?.discount ?? 0 };
 }
