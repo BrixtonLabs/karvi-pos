@@ -161,7 +161,8 @@ Business-owned. One row per completed sale. Rows are never edited or deleted.
 | `tax_rate` | INTEGER | The tax rate used for this sale, in hundredths of a percent, so 13% is 1300. 0 when no tax was charged. Copied from the business when the sale is made. |
 | `tax_amount` | INTEGER | Tax in minor units, worked out on `subtotal` minus `discount_amount` and rounded to the nearest minor unit. |
 | `total` | INTEGER | Amount to pay, in minor units: `subtotal` minus `discount_amount` plus `tax_amount`. |
-| `payment_method` | TEXT | How the customer paid: `cash`, `online` or `bank_transfer`. Sales made before migration 11 are `cash`. |
+| `payment_method` | TEXT | How the customer paid: `cash`, `wallet` or `bank_transfer`. Sales made before migration 11 are `cash`. |
+| `wallet` | TEXT | `esewa` or `khalti`. Set only, and always, for `wallet`. |
 | `bank_id` | TEXT | References `banks(id)`, `ON DELETE RESTRICT`. Set only, and always, for `bank_transfer`. |
 | `created_at` | TEXT | When the sale was completed. |
 
@@ -193,22 +194,24 @@ Business-owned. The bank accounts customers transfer money to. Banks are archive
 | --- | --- | --- |
 | `id` | TEXT | Primary key, UUID. |
 | `business_id` | TEXT | References `businesses(id)`, `ON DELETE RESTRICT`. |
-| `name` | TEXT | Required. Unique per business, ignoring case. |
-| `account_number` | TEXT | Optional. |
+| `name` | TEXT | Required. Usually picked from the list of Nepali banks in `src/domain/nepal-banks.ts`. |
+| `account_number` | TEXT | Optional. The name and account number together are unique per business, ignoring case. |
 | `is_active` | INTEGER | 0 when archived. Archived banks can't be chosen for new sales. |
 | `created_at`, `updated_at` | TEXT | |
 
 ### `balance_adjustments`
 
-Business-owned. Money added to or taken out of the cash, online or a bank balance by hand. Rows are never edited or deleted. A balance is the sum of the sales paid that way plus these adjustments; it is not stored.
+Business-owned. Opening balances, and money added to or taken out of the cash, a wallet or a bank balance by hand. Adjustments are never edited or deleted; an opening balance is replaced when it is set again. A balance is the sum of the sales paid that way plus these rows; it is not stored.
 
 | Column | Type | Notes |
 | --- | --- | --- |
 | `id` | TEXT | Primary key, UUID. |
 | `business_id` | TEXT | References `businesses(id)`, `ON DELETE RESTRICT`. |
-| `method` | TEXT | `cash`, `online` or `bank_transfer`. |
+| `kind` | TEXT | `adjustment` or `opening`. At most one `opening` row per account. |
+| `method` | TEXT | `cash`, `wallet` or `bank_transfer`. |
+| `wallet` | TEXT | `esewa` or `khalti`. Set only, and always, for `wallet`. |
 | `bank_id` | TEXT | References `banks(id)`, `ON DELETE RESTRICT`. Set only, and always, for `bank_transfer`. |
-| `amount` | INTEGER | Minor units. Positive adds money, negative takes it out. Never 0. |
+| `amount` | INTEGER | Minor units. Positive adds money, negative takes it out. Never 0. Always above 0 for an opening balance. |
 | `note` | TEXT | Optional. |
 | `created_at` | TEXT | |
 
@@ -240,11 +243,12 @@ Every business-owned table has a `business_id` column. Repositories filter every
 | `stock_movements` | `stock_movements_sale_idx (sale_id)` | The stock changes of a sale. |
 | `sales` | `sales_business_number_idx (business_id, sale_number)` unique | One sale number per business. |
 | `sales` | `sales_business_created_idx (business_id, created_at)` | Recent sales and totals for a day. |
-| `sales` | `sales_business_payment_idx (business_id, payment_method, bank_id)` | Totals by payment method and bank. |
+| `sales` | `sales_business_payment_idx (business_id, payment_method, wallet, bank_id)` | Totals by payment method, wallet and bank. |
 | `sale_items` | `sale_items_sale_idx (sale_id, position)` | The lines of a sale, in order. |
 | `sale_items` | `sale_items_product_idx (product_id)` | Sales of a product. |
-| `banks` | `banks_business_name_idx` unique `(business_id, name COLLATE NOCASE)` | One bank of each name per business. |
+| `banks` | `banks_business_account_idx` unique `(business_id, name COLLATE NOCASE, COALESCE(account_number, ''))` | One account per bank and account number. |
 | `balance_adjustments` | `balance_adjustments_business_idx (business_id, created_at)` | Recent adjustments. |
+| `balance_adjustments` | `balance_adjustments_opening_idx` unique `(business_id, method, wallet, bank_id)` where `kind = 'opening'` | One opening balance per account. |
 
 ## Data Integrity
 
@@ -274,7 +278,7 @@ Migrations live in `src/database/migrations/`:
 | 8 | `008_sales.ts` | Adds `sales` and `sale_items`, and `stock_movements.sale_id`, empty for existing movements. |
 | 9 | `009_sale_discounts.ts` | Adds the discount columns to `sales` and `sale_items`. Existing sales have no discount. |
 | 10 | `010_sale_tax.ts` | Adds `sales.tax_rate` and `sales.tax_amount`. Existing sales have no tax. |
-| 11 | `011_sale_payments.ts` | Adds `banks`, `balance_adjustments`, `sales.payment_method` and `sales.bank_id`. Existing sales are recorded as cash. |
+| 11 | `011_sale_payments.ts` | Adds `banks`, `balance_adjustments`, `sales.payment_method`, `sales.wallet` and `sales.bank_id`. Existing sales are recorded as cash. |
 
 How they run (`migrations/index.ts`):
 
