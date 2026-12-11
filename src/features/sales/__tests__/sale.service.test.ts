@@ -1,0 +1,291 @@
+import { createTestDatabase } from "@/database/__tests__/helpers/test-database";
+import { initializeDatabase } from "@/database/initialize";
+import { createBusiness, updateBusiness } from "@/database/repositories/business.repository";
+import { getProductById } from "@/database/repositories/product.repository";
+import { sumStockMovements } from "@/database/repositories/stock-movement.repository";
+import type { Business } from "@/domain/business";
+import { newProductDefaults, toProductFormInput, type ProductFormInput } from "@/features/products/schemas/product.schema";
+import { addProduct, editProduct, ProductInUseError, removeProduct, setProductArchived } from "@/features/products/services/product.service";
+import { listStockHistory } from "@/features/stock/services/stock.service";
+
+import {
+  completeSale,
+  dayRange,
+  getSale,
+  InsufficientStockError,
+  listSales,
+  SaleError,
+  SaleNotFoundError,
+  summarizeSales,
+} from "../services/sale.service";
+
+describe("sale service", () => {
+  let db: ReturnType<typeof createTestDatabase>;
+  let shop: Business;
+  let cafe: Business;
+
+  function productInput(overrides: Partial<ProductFormInput> = {}): ProductFormInput {
+    return { ...newProductDefaults(shop), name: "Coca-Cola 500ml", sellingPrice: "60", trackStock: true, ...overrides };
+  }
+
+  async function stockOf(id: string) {
+    return (await getProductById(db, id))?.stockQuantity;
+  }
+
+  async function saleCount(businessId = shop.id) {
+    return (await listSales(db, businessId)).items.length;
+  }
+
+  beforeEach(async () => {
+    db = createTestDatabase();
+    await initializeDatabase(db);
+    shop = await createBusiness(db, { name: "Sharma Store", businessType: "grocery_general_store" });
+    cafe = await createBusiness(db, { name: "Corner Cafe", businessType: "restaurant_cafe" });
+  });
+
+  afterEach(() => db.close());
+
+  it("saves a sale with its lines, prices and totals", async () => {
+    const coke = await addProduct(db, shop.id, productInput({ costPrice: "45", openingStock: "24", unitId: "unit_bottle" }));
+    const rice = await addProduct(db, shop.id, productInput({ name: "Rice", sellingPrice: "95.50", openingStock: "50", unitId: "unit_kilogram" }));
+
+    const { sale } = await completeSale(db, shop.id, [
+      { productId: coke.id, quantity: 2000 },
+      { productId: rice.id, quantity: 1500 },
+    ]);
+
+    expect(sale).toMatchObject({ businessId: shop.id, saleNumber: 1, itemCount: 2, subtotal: 26325, total: 26325 });
+    expect(sale.items).toHaveLength(2);
+    expect(sale.items[0]).toMatchObject({
+      productId: coke.id,
+      productName: "Coca-Cola 500ml",
+      unitSymbol: "bottle",
+      quantity: 2000,
+      unitPrice: 6000,
+      costPrice: 4500,
+      lineTotal: 12000,
+      position: 0,
+    });
+    expect(sale.items[1]).toMatchObject({ productName: "Rice", unitSymbol: "kg", quantity: 1500, unitPrice: 9550, lineTotal: 14325, position: 1 });
+    expect(await getSale(db, shop.id, sale.id)).toEqual(sale);
+  });
+
+  it("rounds a fractional line to the nearest minor unit", async () => {
+    const rice = await addProduct(db, shop.id, productInput({ name: "Rice", sellingPrice: "99.99", openingStock: "50" }));
+
+    const { sale } = await completeSale(db, shop.id, [{ productId: rice.id, quantity: 333 }]);
+
+    expect(sale.items[0].lineTotal).toBe(3330);
+    expect(sale.total).toBe(3330);
+  });
+
+  it("numbers sales in order for each business", async () => {
+    const coke = await addProduct(db, shop.id, productInput({ openingStock: "24" }));
+    const coffee = await addProduct(db, cafe.id, productInput({ name: "Coffee", openingStock: "24" }));
+
+    const first = await completeSale(db, shop.id, [{ productId: coke.id, quantity: 1000 }]);
+    const second = await completeSale(db, shop.id, [{ productId: coke.id, quantity: 1000 }]);
+    const other = await completeSale(db, cafe.id, [{ productId: coffee.id, quantity: 1000 }]);
+
+    expect([first.sale.saleNumber, second.sale.saleNumber, other.sale.saleNumber]).toEqual([1, 2, 1]);
+  });
+
+  it("merges repeated lines for the same product", async () => {
+    const coke = await addProduct(db, shop.id, productInput({ openingStock: "24" }));
+
+    const { sale } = await completeSale(db, shop.id, [
+      { productId: coke.id, quantity: 1000 },
+      { productId: coke.id, quantity: 2500 },
+    ]);
+
+    expect(sale.items).toHaveLength(1);
+    expect(sale.items[0]).toMatchObject({ quantity: 3500, lineTotal: 21000 });
+    expect(await stockOf(coke.id)).toBe(20500);
+  });
+
+  describe("stock", () => {
+    it("reduces stock and records a sale movement linked to the sale", async () => {
+      const coke = await addProduct(db, shop.id, productInput({ openingStock: "24" }));
+
+      const { sale } = await completeSale(db, shop.id, [{ productId: coke.id, quantity: 5000 }]);
+
+      expect(await stockOf(coke.id)).toBe(19000);
+      const history = await listStockHistory(db, shop.id, coke.id);
+      expect(history.items.map((m) => m.reason)).toEqual(["sale", "opening"]);
+      expect(history.items[0]).toMatchObject({ quantityChange: -5000, quantityAfter: 19000, note: "Sale #1", saleId: sale.id });
+      expect(await sumStockMovements(db, shop.id, coke.id)).toBe(19000);
+    });
+
+    it("leaves stock alone for products that do not track it", async () => {
+      const repair = await addProduct(db, shop.id, productInput({ name: "Phone repair", trackStock: false }));
+
+      const { sale } = await completeSale(db, shop.id, [{ productId: repair.id, quantity: 3000 }]);
+
+      expect(sale.total).toBe(18000);
+      expect(await stockOf(repair.id)).toBe(0);
+      expect((await listStockHistory(db, shop.id, repair.id)).items).toEqual([]);
+    });
+
+    it("leaves stock alone when the business has stock tracking off", async () => {
+      const coke = await addProduct(db, shop.id, productInput({ openingStock: "2" }));
+      await updateBusiness(db, shop.id, { stockTrackingEnabled: false });
+
+      await expect(completeSale(db, shop.id, [{ productId: coke.id, quantity: 9000 }])).resolves.toBeDefined();
+      expect(await stockOf(coke.id)).toBe(2000);
+    });
+
+    it("refuses to sell more than is in stock unless told to", async () => {
+      const coke = await addProduct(db, shop.id, productInput({ openingStock: "3", unitId: "unit_bottle" }));
+      const rice = await addProduct(db, shop.id, productInput({ name: "Rice", openingStock: "10" }));
+      const lines = [
+        { productId: coke.id, quantity: 5000 },
+        { productId: rice.id, quantity: 1000 },
+      ];
+
+      const error = await completeSale(db, shop.id, lines).then(
+        () => null,
+        (e: unknown) => e,
+      );
+
+      expect(error).toBeInstanceOf(InsufficientStockError);
+      expect((error as InsufficientStockError).shortages).toEqual([
+        { productId: coke.id, productName: "Coca-Cola 500ml", unitSymbol: "bottle", requested: 5000, available: 3000 },
+      ]);
+      expect(await saleCount()).toBe(0);
+      expect(await stockOf(coke.id)).toBe(3000);
+      expect(await stockOf(rice.id)).toBe(10000);
+    });
+
+    it("can sell past zero when allowed, and the history still adds up", async () => {
+      const coke = await addProduct(db, shop.id, productInput({ openingStock: "3" }));
+
+      const { sale } = await completeSale(db, shop.id, [{ productId: coke.id, quantity: 5000 }], { allowOversell: true });
+
+      expect(sale.total).toBe(30000);
+      expect(await stockOf(coke.id)).toBe(-2000);
+      expect(await sumStockMovements(db, shop.id, coke.id)).toBe(-2000);
+    });
+
+    it("lets the last unit be sold without asking", async () => {
+      const coke = await addProduct(db, shop.id, productInput({ openingStock: "3" }));
+
+      await completeSale(db, shop.id, [{ productId: coke.id, quantity: 3000 }]);
+
+      expect(await stockOf(coke.id)).toBe(0);
+    });
+
+    it("reports products the sale left at or below their low stock level", async () => {
+      const coke = await addProduct(db, shop.id, productInput({ openingStock: "10", lowStockLevel: "5" }));
+      const rice = await addProduct(db, shop.id, productInput({ name: "Rice", openingStock: "50", lowStockLevel: "5" }));
+      const soap = await addProduct(db, shop.id, productInput({ name: "Soap", openingStock: "4" }));
+
+      const { lowStock } = await completeSale(db, shop.id, [
+        { productId: coke.id, quantity: 6000 },
+        { productId: rice.id, quantity: 1000 },
+        { productId: soap.id, quantity: 4000 },
+      ]);
+
+      expect(lowStock.map((p) => [p.name, p.stockQuantity])).toEqual([["Coca-Cola 500ml", 4000]]);
+    });
+  });
+
+  describe("prices", () => {
+    it("keeps the price a product had when it was sold", async () => {
+      const coke = await addProduct(db, shop.id, productInput({ openingStock: "24" }));
+      const { sale } = await completeSale(db, shop.id, [{ productId: coke.id, quantity: 1000 }]);
+
+      await editProduct(db, shop.id, coke.id, { ...toProductFormInput(coke, "NPR"), name: "Coke", sellingPrice: "75" });
+
+      const saved = await getSale(db, shop.id, sale.id);
+      expect(saved.items[0]).toMatchObject({ productName: "Coca-Cola 500ml", unitPrice: 6000, lineTotal: 6000 });
+      expect(saved.total).toBe(6000);
+    });
+  });
+
+  describe("rejections", () => {
+    it.each([
+      ["an empty cart", []],
+      ["a zero quantity", [{ productId: "x", quantity: 0 }]],
+      ["a negative quantity", [{ productId: "x", quantity: -1000 }]],
+      ["a fractional internal quantity", [{ productId: "x", quantity: 1.5 }]],
+      ["a missing product id", [{ productId: "", quantity: 1000 }]],
+      ["a product that does not exist", [{ productId: "missing", quantity: 1000 }]],
+    ])("rejects %s without writing", async (_label, lines) => {
+      await expect(completeSale(db, shop.id, lines)).rejects.toBeInstanceOf(SaleError);
+      expect(await saleCount()).toBe(0);
+    });
+
+    it("rejects archived products and products from another business", async () => {
+      const archived = await addProduct(db, shop.id, productInput({ openingStock: "5" }));
+      await setProductArchived(db, shop.id, archived.id, true);
+      const coffee = await addProduct(db, cafe.id, productInput({ name: "Coffee", openingStock: "5" }));
+
+      await expect(completeSale(db, shop.id, [{ productId: archived.id, quantity: 1000 }])).rejects.toThrow(/archived/);
+      await expect(completeSale(db, shop.id, [{ productId: coffee.id, quantity: 1000 }])).rejects.toBeInstanceOf(SaleError);
+      expect(await saleCount()).toBe(0);
+      expect(await stockOf(coffee.id)).toBe(5000);
+    });
+
+    it("writes nothing when a later line fails", async () => {
+      const coke = await addProduct(db, shop.id, productInput({ openingStock: "24" }));
+
+      await expect(
+        completeSale(db, shop.id, [
+          { productId: coke.id, quantity: 1000 },
+          { productId: "missing", quantity: 1000 },
+        ]),
+      ).rejects.toBeInstanceOf(SaleError);
+
+      expect(await saleCount()).toBe(0);
+      expect(await stockOf(coke.id)).toBe(24000);
+      expect((await listStockHistory(db, shop.id, coke.id)).items).toHaveLength(1);
+    });
+  });
+
+  describe("reading sales", () => {
+    it("lists a business's own sales newest first and pages them", async () => {
+      const coke = await addProduct(db, shop.id, productInput({ openingStock: "100" }));
+      const coffee = await addProduct(db, cafe.id, productInput({ name: "Coffee", openingStock: "100" }));
+      for (let i = 0; i < 5; i += 1) await completeSale(db, shop.id, [{ productId: coke.id, quantity: 1000 }]);
+      await completeSale(db, cafe.id, [{ productId: coffee.id, quantity: 1000 }]);
+
+      const first = await listSales(db, shop.id, { limit: 3 });
+      const second = await listSales(db, shop.id, { limit: 3, offset: 3 });
+
+      expect(first.items.map((s) => s.saleNumber)).toEqual([5, 4, 3]);
+      expect(first.hasMore).toBe(true);
+      expect(second.items.map((s) => s.saleNumber)).toEqual([2, 1]);
+      expect(second.hasMore).toBe(false);
+      expect(await saleCount(cafe.id)).toBe(1);
+    });
+
+    it("does not show a sale to another business", async () => {
+      const coke = await addProduct(db, shop.id, productInput({ openingStock: "10" }));
+      const { sale } = await completeSale(db, shop.id, [{ productId: coke.id, quantity: 1000 }]);
+
+      await expect(getSale(db, cafe.id, sale.id)).rejects.toBeInstanceOf(SaleNotFoundError);
+      await expect(getSale(db, shop.id, "missing")).rejects.toBeInstanceOf(SaleNotFoundError);
+    });
+
+    it("totals the sales of a day", async () => {
+      const coke = await addProduct(db, shop.id, productInput({ openingStock: "100" }));
+      await completeSale(db, shop.id, [{ productId: coke.id, quantity: 2000 }]);
+      await completeSale(db, shop.id, [{ productId: coke.id, quantity: 1000 }]);
+
+      const today = dayRange();
+      const tomorrow = dayRange(new Date(Date.now() + 24 * 60 * 60 * 1000));
+
+      expect(await summarizeSales(db, shop.id, today)).toEqual({ count: 2, total: 18000 });
+      expect(await summarizeSales(db, shop.id, tomorrow)).toEqual({ count: 0, total: 0 });
+      expect(await summarizeSales(db, cafe.id, today)).toEqual({ count: 0, total: 0 });
+    });
+  });
+
+  it("keeps sold products from being deleted", async () => {
+    const coke = await addProduct(db, shop.id, productInput({ trackStock: false }));
+    await completeSale(db, shop.id, [{ productId: coke.id, quantity: 1000 }]);
+    await setProductArchived(db, shop.id, coke.id, true);
+
+    await expect(removeProduct(db, shop.id, coke.id)).rejects.toBeInstanceOf(ProductInUseError);
+  });
+});
