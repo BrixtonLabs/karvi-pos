@@ -44,7 +44,7 @@ describe("migration 009: sale discounts", () => {
     const items = await getSaleItems(db, "s-1");
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ quantity: 2000, unitPrice: 6000, discount: null, discountAmount: 0, lineTotal: 12000 });
-    expect(await getSalesSummary(db, "biz-1", "2026-01-01T00:00:00.000Z", "2027-01-01T00:00:00.000Z")).toEqual({
+    expect(await getSalesSummary(db, "biz-1", "2026-01-01T00:00:00.000Z", "2027-01-01T00:00:00.000Z")).toMatchObject({
       count: 1,
       total: 12000,
       discount: 0,

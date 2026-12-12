@@ -11,11 +11,12 @@ import {
   getSalesByBusiness,
   getSalesSummary,
 } from "@/database/repositories/sale.repository";
+import { getReturnsBySale } from "@/database/repositories/sale-return.repository";
 import { createStockMovement } from "@/database/repositories/stock-movement.repository";
 import type { Database, SqlExecutor } from "@/database/types/database.types";
 import { DEFAULT_PAYMENT_METHOD, isPaymentMethod, isWallet, MAX_SALE_PAYMENTS, type SalePaymentInput } from "@/domain/payment";
 import { isLowStock, type ProductWithRelations } from "@/domain/product";
-import { SALE_MAX_LINES, type Sale, type SaleLineInput, type SalesSummary, type SaleWithItems } from "@/domain/sale";
+import { SALE_MAX_LINES, type Sale, type SaleLineInput, type SaleQuery, type SalesSummary, type SaleWithItems } from "@/domain/sale";
 import { BusinessRequiredError } from "@/features/products/services/product.service";
 import { discountAmount, isValidDiscount, type Discount } from "@/lib/discount";
 import { formatMoney, lineTotal, MAX_MINOR_AMOUNT } from "@/lib/money";
@@ -89,7 +90,8 @@ function mergeLines(lines: readonly SaleLineInput[]): Required<SaleLineInput>[] 
 async function loadSale(db: SqlExecutor, businessId: string, id: string): Promise<SaleWithItems> {
   const sale = await getSaleById(db, businessId, id);
   if (!sale) throw new SaleNotFoundError();
-  return { ...sale, items: await getSaleItems(db, sale.id) };
+  const [items, returns] = await Promise.all([getSaleItems(db, sale.id), getReturnsBySale(db, businessId, sale.id)]);
+  return { ...sale, items, returns };
 }
 
 export type CompleteSaleOptions = {
@@ -255,9 +257,9 @@ export function getSale(db: Database, businessId: string, id: string): Promise<S
   return loadSale(db, businessId, id);
 }
 
-export async function listSales(db: Database, businessId: string, options: { limit?: number; offset?: number } = {}): Promise<SalesPage> {
+export async function listSales(db: Database, businessId: string, options: SaleQuery = {}): Promise<SalesPage> {
   const limit = options.limit ?? 20;
-  const rows = await getSalesByBusiness(db, businessId, { limit: limit + 1, offset: options.offset });
+  const rows = await getSalesByBusiness(db, businessId, { ...options, limit: limit + 1 });
   return { items: rows.slice(0, limit), hasMore: rows.length > limit };
 }
 

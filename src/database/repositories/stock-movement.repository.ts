@@ -17,6 +17,7 @@ function toStockMovement(row: StockMovementRow): StockMovement {
     quantityAfter: row.quantity_after,
     note: row.note,
     saleId: row.sale_id,
+    saleReturnId: row.sale_return_id,
     createdAt: row.created_at,
   };
 }
@@ -24,8 +25,8 @@ function toStockMovement(row: StockMovementRow): StockMovement {
 export async function createStockMovement(db: SqlExecutor, input: NewStockMovement): Promise<StockMovement> {
   const id = newId();
   await db.run(
-    `INSERT INTO stock_movements (id, business_id, product_id, reason, quantity_change, quantity_after, note, sale_id, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO stock_movements (id, business_id, product_id, reason, quantity_change, quantity_after, note, sale_id, sale_return_id, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       input.businessId,
@@ -35,6 +36,7 @@ export async function createStockMovement(db: SqlExecutor, input: NewStockMoveme
       input.quantityAfter,
       emptyToNull(input.note),
       input.saleId ?? null,
+      input.saleReturnId ?? null,
       nowIso(),
     ],
   );

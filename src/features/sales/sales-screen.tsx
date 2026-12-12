@@ -35,7 +35,9 @@ export function SalesScreen() {
       <Section title="Today by payment" actionLabel="Balances" onActionPress={() => router.push("/balances")}>
         <AmountList rows={paymentTotalRows(payments, currency)} />
       </Section>
-      <Section title="Recent sales">{history}</Section>
+      <Section title="Recent sales" actionLabel={recent.length > 0 ? "See all" : undefined} onActionPress={() => router.push("/sale/history")}>
+        {history}
+      </Section>
     </Screen>
   );
 }

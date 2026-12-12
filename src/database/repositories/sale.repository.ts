@@ -1,6 +1,7 @@
 import { isDiscountType, type Discount } from "@/lib/discount";
 import { isPaymentMethod, isWallet, type AccountTotal, type NewSalePaymentLine, type PaymentMethod, type SalePaymentLine, type Wallet } from "@/domain/payment";
-import type { NewSale, NewSaleItem, Sale, SaleItem, SalesSummary } from "@/domain/sale";
+import type { NewSale, NewSaleItem, Sale, SaleItem, SaleQuery, SalesSummary } from "@/domain/sale";
+import { returnStateOf } from "@/domain/sale-return";
 
 import type { SaleItemRow, SalePaymentRow, SaleRow, SqlExecutor, SqlValue } from "../types/database.types";
 import { newId, nowIso } from "../utils";
@@ -20,7 +21,15 @@ export function toWallet(value: string | null): Wallet | null {
   return isWallet(value) ? value : null;
 }
 
-function toSale(row: SaleRow, payments: SalePaymentLine[]): Sale {
+type ReturnTotals = { sold: number; returned: number; refunded: number };
+
+const NO_RETURNS: ReturnTotals = { sold: 0, returned: 0, refunded: 0 };
+
+export function escapeLike(term: string): string {
+  return term.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
+function toSale(row: SaleRow, payments: SalePaymentLine[], returns: ReturnTotals = NO_RETURNS): Sale {
   return {
     id: row.id,
     businessId: row.business_id,
@@ -33,6 +42,8 @@ function toSale(row: SaleRow, payments: SalePaymentLine[]): Sale {
     taxAmount: row.tax_amount,
     total: row.total,
     payments,
+    refunded: returns.refunded,
+    returnState: returnStateOf(returns.sold, returns.returned),
     createdAt: row.created_at,
   };
 }
@@ -63,9 +74,28 @@ async function getPaymentsBySale(db: SqlExecutor, saleIds: readonly string[]): P
   return bySale;
 }
 
+async function getReturnTotalsBySale(db: SqlExecutor, saleIds: readonly string[]): Promise<Map<string, ReturnTotals>> {
+  const bySale = new Map<string, ReturnTotals>();
+  if (saleIds.length === 0) return bySale;
+  const placeholders = saleIds.map(() => "?").join(", ");
+  const rows = await db.getAll<{ sale_id: string; sold: number; returned: number; refunded: number }>(
+    `SELECT i.sale_id,
+            SUM(i.quantity) AS sold,
+            SUM((SELECT COALESCE(SUM(ri.quantity), 0) FROM sale_return_items ri WHERE ri.sale_item_id = i.id)) AS returned,
+            (SELECT COALESCE(SUM(r.refund_amount), 0) FROM sale_returns r WHERE r.sale_id = i.sale_id) AS refunded
+       FROM sale_items i
+      WHERE i.sale_id IN (${placeholders})
+      GROUP BY i.sale_id`,
+    saleIds as SqlValue[],
+  );
+  for (const row of rows) bySale.set(row.sale_id, { sold: row.sold, returned: row.returned, refunded: row.refunded });
+  return bySale;
+}
+
 async function withPayments(db: SqlExecutor, rows: readonly SaleRow[]): Promise<Sale[]> {
-  const payments = await getPaymentsBySale(db, rows.map((row) => row.id));
-  return rows.map((row) => toSale(row, payments.get(row.id) ?? []));
+  const ids = rows.map((row) => row.id);
+  const [payments, returns] = await Promise.all([getPaymentsBySale(db, ids), getReturnTotalsBySale(db, ids)]);
+  return rows.map((row) => toSale(row, payments.get(row.id) ?? [], returns.get(row.id)));
 }
 
 export async function createSalePayment(db: SqlExecutor, input: NewSalePaymentLine): Promise<void> {
@@ -89,6 +119,7 @@ function toSaleItem(row: SaleItemRow): SaleItem {
     discountAmount: row.discount_amount,
     lineTotal: row.line_total,
     position: row.position,
+    returnedQuantity: row.returned_quantity ?? 0,
   };
 }
 
@@ -152,20 +183,46 @@ export async function getSaleById(db: SqlExecutor, businessId: string, id: strin
 }
 
 export async function getSaleItems(db: SqlExecutor, saleId: string): Promise<SaleItem[]> {
-  const rows = await db.getAll<SaleItemRow>("SELECT * FROM sale_items WHERE sale_id = ? ORDER BY position ASC, rowid ASC", [saleId]);
+  const rows = await db.getAll<SaleItemRow>(
+    `SELECT i.*, (SELECT COALESCE(SUM(ri.quantity), 0) FROM sale_return_items ri WHERE ri.sale_item_id = i.id) AS returned_quantity
+       FROM sale_items i WHERE i.sale_id = ? ORDER BY i.position ASC, i.rowid ASC`,
+    [saleId],
+  );
   return rows.map(toSaleItem);
 }
 
 export async function getSalesByBusiness(
   db: SqlExecutor,
   businessId: string,
-  options: { limit?: number; offset?: number } = {},
+  options: SaleQuery = {},
 ): Promise<Sale[]> {
   const limit = Math.min(Math.max(options.limit ?? DEFAULT_SALES_PAGE_SIZE, 1), MAX_SALES_PAGE_SIZE);
   const offset = Math.max(options.offset ?? 0, 0);
+  const where = ["business_id = ?"];
+  const params: SqlValue[] = [businessId];
+  if (options.from) {
+    where.push("created_at >= ?");
+    params.push(options.from);
+  }
+  if (options.to) {
+    where.push("created_at < ?");
+    params.push(options.to);
+  }
+  const term = options.search?.trim() ?? "";
+  if (term) {
+    const number = /^#?\s*(\d+)$/.exec(term);
+    const like = `%${escapeLike(term)}%`;
+    if (number) {
+      where.push("(sale_number = ? OR EXISTS (SELECT 1 FROM sale_items i WHERE i.sale_id = sales.id AND i.product_name LIKE ? ESCAPE '\\'))");
+      params.push(Number(number[1]), like);
+    } else {
+      where.push("EXISTS (SELECT 1 FROM sale_items i WHERE i.sale_id = sales.id AND i.product_name LIKE ? ESCAPE '\\')");
+      params.push(like);
+    }
+  }
   const rows = await db.getAll<SaleRow>(
-    "SELECT * FROM sales WHERE business_id = ? ORDER BY created_at DESC, sale_number DESC LIMIT ? OFFSET ?",
-    [businessId, limit, offset],
+    `SELECT * FROM sales WHERE ${where.join(" AND ")} ORDER BY created_at DESC, sale_number DESC LIMIT ? OFFSET ?`,
+    [...params, limit, offset],
   );
   return withPayments(db, rows);
 }
@@ -175,7 +232,18 @@ export async function getSalesSummary(db: SqlExecutor, businessId: string, fromI
     "SELECT COUNT(*) AS count, SUM(total) AS total, SUM(discount_amount + (SELECT COALESCE(SUM(i.discount_amount), 0) FROM sale_items i WHERE i.sale_id = sales.id)) AS discount, SUM(tax_amount) AS tax FROM sales WHERE business_id = ? AND created_at >= ? AND created_at < ?",
     [businessId, fromIso, toIso],
   );
-  return { count: row?.count ?? 0, total: row?.total ?? 0, discount: row?.discount ?? 0, tax: row?.tax ?? 0 };
+  const returns = await db.getFirst<{ count: number; refunded: number | null }>(
+    "SELECT COUNT(*) AS count, SUM(refund_amount) AS refunded FROM sale_returns WHERE business_id = ? AND created_at >= ? AND created_at < ?",
+    [businessId, fromIso, toIso],
+  );
+  return {
+    count: row?.count ?? 0,
+    total: row?.total ?? 0,
+    discount: row?.discount ?? 0,
+    tax: row?.tax ?? 0,
+    returns: returns?.count ?? 0,
+    refunded: returns?.refunded ?? 0,
+  };
 }
 
 export async function getSaleTotalsByAccount(
