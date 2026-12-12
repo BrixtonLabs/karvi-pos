@@ -304,7 +304,14 @@ function SaleDetails({ sale, justCompleted, onBack }: { sale: SaleWithItems; jus
 function ReturnCard({ saleReturn, currency }: { saleReturn: SaleReturn; currency: string }) {
   const colors = useThemeColors();
   const refund = formatMoney(saleReturn.refundAmount, currency);
-  const by = paymentLabel({ method: saleReturn.refundMethod, wallet: saleReturn.wallet, bankName: saleReturn.bankName });
+  const method = paymentLabel({ method: saleReturn.refundMethod, wallet: saleReturn.wallet, bankName: saleReturn.bankName });
+  const money = saleReturn.refundAmount - saleReturn.creditAmount;
+  const by =
+    saleReturn.creditAmount > 0
+      ? money > 0
+        ? `${formatMoney(saleReturn.creditAmount, currency)} off udharo, ${formatMoney(money, currency)} by ${method}`
+        : "Off udharo"
+      : method;
 
   return (
     <Card style={styles.list}>
@@ -345,7 +352,7 @@ function ReturnCard({ saleReturn, currency }: { saleReturn: SaleReturn; currency
 
 function SplitPaymentRow({ payment, currency }: { payment: SalePaymentLine; currency: string }) {
   const label = shortPaymentLabel(payment);
-  const kind = payment.method === "cash" ? null : PAYMENT_METHOD_LABELS[payment.method];
+  const kind = payment.method === "cash" || payment.method === "credit" ? null : PAYMENT_METHOD_LABELS[payment.method];
   const amount = formatMoney(payment.amount, currency);
 
   return (

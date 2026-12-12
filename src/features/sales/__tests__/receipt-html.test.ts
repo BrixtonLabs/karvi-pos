@@ -35,6 +35,7 @@ const sale: SaleWithItems = {
       returnNumber: 1,
       itemCount: 1,
       refundAmount: 6780,
+      creditAmount: 0,
       refundMethod: "cash",
       wallet: null,
       bankId: null,
@@ -93,6 +94,20 @@ describe("receipt", () => {
     expect(html).toContain("Coca-Cola &lt;500ml&gt;");
     expect(html).not.toContain("<500ml>");
     expect(escapeHtml(`"Tom's" <b>&`)).toBe("&quot;Tom&#39;s&quot; &lt;b&gt;&amp;");
+  });
+
+  it("shows udharo and returns taken off it", () => {
+    const credit = saleReceiptHtml(
+      {
+        ...sale,
+        payments: [sale.payments[1], { ...sale.payments[1], id: "p-3", method: "credit", amount: 12600, position: 1 }],
+        returns: [{ ...sale.returns[0], creditAmount: 2000 }],
+      },
+      business,
+    );
+    expect(credit).toContain("Udharo (credit)");
+    expect(credit).toContain("Taken off udharo");
+    expect(credit).toContain("Refunded by Cash");
   });
 
   it("names the customer when the sale has one", () => {

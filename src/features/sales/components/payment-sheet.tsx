@@ -4,6 +4,7 @@ import Check from "lucide-react-native/icons/check";
 import Plus from "lucide-react-native/icons/plus";
 import Split from "lucide-react-native/icons/split";
 import Trash2 from "lucide-react-native/icons/trash-2";
+import UserRound from "lucide-react-native/icons/user-round";
 import X from "lucide-react-native/icons/x";
 import { useMemo } from "react";
 import { Controller, useFieldArray, useForm, useWatch, type Control } from "react-hook-form";
@@ -15,13 +16,13 @@ import { AppText, Button, Card, ChipGroup, IconButton, TextField } from "@/compo
 import { Radius, Spacing } from "@/constants/spacing";
 import {
   MAX_SALE_PAYMENTS,
-  PAYMENT_METHOD_LABELS,
-  PAYMENT_METHODS,
+  SALE_PAYMENT_METHOD_LABELS,
+  SALE_PAYMENT_METHODS,
   WALLET_LABELS,
   WALLETS,
   type Bank,
-  type PaymentMethod,
   type SalePaymentInput,
+  type SalePaymentMethod,
 } from "@/domain/payment";
 import { useBanks } from "@/features/payments/hooks/use-banks";
 import { useThemeColors } from "@/hooks/use-theme-colors";
@@ -37,13 +38,15 @@ type PaymentSheetProps = {
   onSubmit: (payments: SalePaymentInput[]) => void;
   onAddBank: () => void;
   onClose: () => void;
+  customerName: string | null;
+  onChooseCustomer: () => void;
 };
 
-export function PaymentSheet({ total, currency, saving, onSubmit, onAddBank, onClose }: PaymentSheetProps) {
+export function PaymentSheet({ total, currency, saving, onSubmit, onAddBank, onClose, customerName, onChooseCustomer }: PaymentSheetProps) {
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();
   const { banks, loading: banksLoading } = useBanks();
-  const schema = useMemo(() => paymentFormSchema(currency, total), [currency, total]);
+  const schema = useMemo(() => paymentFormSchema(currency, total, customerName !== null), [currency, total, customerName]);
 
   const { control, handleSubmit, setValue, getValues, clearErrors, formState } = useForm<PaymentFormInput, unknown, SalePaymentInput[]>({
     resolver: zodResolver(schema),
@@ -58,7 +61,7 @@ export function PaymentSheet({ total, currency, saving, onSubmit, onAddBank, onC
   const close = saving ? () => {} : onClose;
   const linesError = formState.errors.lines?.root?.message ?? formState.errors.lines?.message;
 
-  const chooseMethod = (index: number, method: PaymentMethod) => {
+  const chooseMethod = (index: number, method: SalePaymentMethod) => {
     setValue(`lines.${index}.method`, method);
     if (method === "bank_transfer" && getValues(`lines.${index}.bankId`) === "" && banks[0]) setValue(`lines.${index}.bankId`, banks[0].id);
     clearErrors();
@@ -126,6 +129,8 @@ export function PaymentSheet({ total, currency, saving, onSubmit, onAddBank, onC
                       banksLoading={banksLoading}
                       onChooseMethod={chooseMethod}
                       onAddBank={onAddBank}
+                      customerName={customerName}
+                      onChooseCustomer={onChooseCustomer}
                     />
                     <Controller
                       control={control}
@@ -174,6 +179,8 @@ export function PaymentSheet({ total, currency, saving, onSubmit, onAddBank, onC
                   banksLoading={banksLoading}
                   onChooseMethod={chooseMethod}
                   onAddBank={onAddBank}
+                  customerName={customerName}
+                  onChooseCustomer={onChooseCustomer}
                 />
                 <Button label="Split between payment methods" icon={Split} variant="soft" size="sm" onPress={startSplit} />
               </>
@@ -198,26 +205,55 @@ type PaymentLineFieldsProps = {
   index: number;
   banks: readonly Bank[];
   banksLoading: boolean;
-  onChooseMethod: (index: number, method: PaymentMethod) => void;
+  onChooseMethod: (index: number, method: SalePaymentMethod) => void;
   onAddBank: () => void;
+  customerName: string | null;
+  onChooseCustomer: () => void;
 };
 
-function PaymentLineFields({ control, index, banks, banksLoading, onChooseMethod, onAddBank }: PaymentLineFieldsProps) {
+function PaymentLineFields({ control, index, banks, banksLoading, onChooseMethod, onAddBank, customerName, onChooseCustomer }: PaymentLineFieldsProps) {
   const colors = useThemeColors();
   const method = useWatch({ control, name: `lines.${index}.method` });
   const bankNames = new Map(banks.map((bank) => [bank.id, bank.name]));
 
   return (
     <View style={styles.fields}>
-      <View style={styles.group}>
-        <AppText variant="label">How did the customer pay?</AppText>
-        <ChipGroup
-          options={PAYMENT_METHODS}
-          selected={method}
-          labelFor={(option) => PAYMENT_METHOD_LABELS[option]}
-          onSelect={(next) => onChooseMethod(index, next)}
-        />
-      </View>
+      <Controller
+        control={control}
+        name={`lines.${index}.method`}
+        render={({ fieldState }) => (
+          <View style={styles.group}>
+            <AppText variant="label">How did the customer pay?</AppText>
+            <ChipGroup
+              options={SALE_PAYMENT_METHODS}
+              selected={method}
+              labelFor={(option) => SALE_PAYMENT_METHOD_LABELS[option]}
+              onSelect={(next) => onChooseMethod(index, next)}
+            />
+            {fieldState.error?.message && (
+              <AppText variant="caption" accessibilityRole="alert" style={{ color: colors.danger }}>
+                {fieldState.error.message}
+              </AppText>
+            )}
+          </View>
+        )}
+      />
+
+      {method === "credit" &&
+        (customerName ? (
+          <View style={[styles.notice, { backgroundColor: colors.accent }]}>
+            <AppText variant="caption" tone="secondary">
+              Added to what {customerName} owes. Record it on their page when they pay.
+            </AppText>
+          </View>
+        ) : (
+          <View style={[styles.notice, { backgroundColor: withAlpha(colors.warning, 0.12) }]}>
+            <AppText variant="caption" tone="secondary">
+              Udharo needs a customer, so you know who owes the money.
+            </AppText>
+            <Button label="Choose customer" icon={UserRound} variant="soft" size="sm" onPress={onChooseCustomer} />
+          </View>
+        ))}
 
       {method === "wallet" && (
         <Controller

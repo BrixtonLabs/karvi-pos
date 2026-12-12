@@ -1,16 +1,16 @@
 import { z } from "zod";
 
-import { MAX_SALE_PAYMENTS, PAYMENT_METHODS, WALLETS, type SalePaymentInput } from "@/domain/payment";
+import { MAX_SALE_PAYMENTS, SALE_PAYMENT_METHODS, WALLETS, type SalePaymentInput } from "@/domain/payment";
 import { formatMoney, parseMoney } from "@/lib/money";
 
 const paymentLineSchema = z.object({
-  method: z.enum(PAYMENT_METHODS),
+  method: z.enum(SALE_PAYMENT_METHODS),
   wallet: z.enum(WALLETS),
   bankId: z.string(),
   amount: z.string().trim(),
 });
 
-export function paymentFormSchema(currency: string, total: number) {
+export function paymentFormSchema(currency: string, total: number, hasCustomer = false) {
   return z
     .object({
       split: z.boolean(),
@@ -19,7 +19,13 @@ export function paymentFormSchema(currency: string, total: number) {
     .superRefine((values, ctx) => {
       let paid = 0;
       let amountsValid = true;
+      let creditLines = 0;
       values.lines.forEach((line, index) => {
+        if (line.method === "credit") {
+          creditLines += 1;
+          if (!hasCustomer) ctx.addIssue({ code: "custom", path: ["lines", index, "method"], message: "Choose a customer to sell on udharo" });
+          else if (creditLines > 1) ctx.addIssue({ code: "custom", path: ["lines", index, "method"], message: "Add udharo only once" });
+        }
         if (line.method === "bank_transfer" && line.bankId === "") {
           ctx.addIssue({ code: "custom", path: ["lines", index, "bankId"], message: "Choose the bank it was paid into" });
         }
