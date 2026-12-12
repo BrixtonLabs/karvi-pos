@@ -11,7 +11,7 @@ On every launch the app:
 
 ## Tables
 
-The schema below is the result of migrations 1 to 15.
+The schema below is the result of migrations 1 to 16.
 
 ```
 owners ──< businesses ──< categories >── category_templates
@@ -21,7 +21,7 @@ owners ──< businesses ──< categories >── category_templates
                 │            │
                 ├────< stock_movements >── sales (optional)
                 │
-                ├────< customers
+                ├────< customers ──< credit_payments >── banks (optional)
                 │        │
                 ├────< sales >── customers (optional)
                 │        │
@@ -179,13 +179,13 @@ How the sale was paid is in `sale_payments`.
 
 ### `sale_payments`
 
-How a sale was paid. One row per payment method used, so a bill can be split, for example 3,000 by eSewa and 2,000 in cash. The amounts of a sale's rows add up to its `total`. Rows are never edited or deleted.
+How a sale was paid. One row per payment method used, so a bill can be split, for example 3,000 by eSewa and 2,000 in cash, or 3,000 in cash and 2,000 on udharo. The amounts of a sale's rows add up to its `total`. Rows are never edited or deleted.
 
 | Column | Type | Notes |
 | --- | --- | --- |
 | `id` | TEXT | Primary key, UUID. |
 | `sale_id` | TEXT | References `sales(id)`, `ON DELETE RESTRICT`. |
-| `method` | TEXT | `cash`, `wallet` or `bank_transfer`. |
+| `method` | TEXT | `cash`, `wallet`, `bank_transfer` or `credit`. `credit` is udharo: not paid yet and added to what the sale's customer owes. At most one `credit` row per sale, and only for a sale with a customer. |
 | `wallet` | TEXT | `esewa` or `khalti`. Set only, and always, for `wallet`. |
 | `bank_id` | TEXT | References `banks(id)`, `ON DELETE RESTRICT`. Set only, and always, for `bank_transfer`. |
 | `amount` | INTEGER | Minor units. Not negative. |
@@ -222,8 +222,9 @@ Business-owned. Items a customer brought back from a sale, and the money given b
 | `sale_id` | TEXT | References `sales(id)`, `ON DELETE RESTRICT`. |
 | `return_number` | INTEGER | Starts at 1 for each business. Unique per business. |
 | `item_count` | INTEGER | Number of lines returned. Above 0. |
-| `refund_amount` | INTEGER | Money given back, in minor units. The refunds of a sale never add up to more than its `total`. |
-| `refund_method` | TEXT | How it was given back: `cash`, `wallet` or `bank_transfer`. |
+| `refund_amount` | INTEGER | Value of the return, in minor units. The refunds of a sale never add up to more than its `total`. |
+| `credit_amount` | INTEGER | The part of `refund_amount` taken off what the customer owes instead of being given back. Never more than the udharo left on the sale or the customer's balance. 0 for sales without udharo. |
+| `refund_method` | TEXT | How the rest (`refund_amount` minus `credit_amount`) was given back: `cash`, `wallet` or `bank_transfer`. `cash` when nothing was given back. |
 | `wallet` | TEXT | `esewa` or `khalti`. Set only, and always, for `wallet`. |
 | `bank_id` | TEXT | References `banks(id)`, `ON DELETE RESTRICT`. Set only, and always, for `bank_transfer`. |
 | `note` | TEXT | Optional reason for the return. |
@@ -270,9 +271,26 @@ Business-owned. People the business sells to. Customers are archived, never dele
 | `is_active` | INTEGER | 0 when archived. Archived customers can't be chosen for new sales. |
 | `created_at`, `updated_at` | TEXT | |
 
+### `credit_payments`
+
+Business-owned. Money a customer paid back towards their udharo. Rows are never edited or deleted. What a customer owes is their `credit` sale payments, minus the `credit_amount` of returns from their sales, minus these rows; it is not stored and never goes below zero, because a payment can't be more than the balance.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | TEXT | Primary key, UUID. |
+| `business_id` | TEXT | References `businesses(id)`, `ON DELETE RESTRICT`. |
+| `customer_id` | TEXT | References `customers(id)`, `ON DELETE RESTRICT`. Archived customers can still pay. |
+| `amount` | INTEGER | Minor units. Above 0. |
+| `method` | TEXT | `cash`, `wallet` or `bank_transfer`. The payment is added to that balance. |
+| `wallet` | TEXT | `esewa` or `khalti`. Set only, and always, for `wallet`. |
+| `bank_id` | TEXT | References `banks(id)`, `ON DELETE RESTRICT`. Set only, and always, for `bank_transfer`. |
+| `note` | TEXT | Optional. |
+| `paid_at` | TEXT | When the money was received: the time of saving for today, or midday of an earlier day chosen by the owner, up to a year back. |
+| `created_at` | TEXT | When it was recorded. |
+
 ### `balance_adjustments`
 
-Business-owned. Opening balances, and money added to or taken out of the cash, a wallet or a bank balance by hand. Adjustments are never edited or deleted; an opening balance is replaced when it is set again. A balance is the sum of the sales paid that way, minus the refunds given that way, plus these rows; it is not stored.
+Business-owned. Opening balances, and money added to or taken out of the cash, a wallet or a bank balance by hand. Adjustments are never edited or deleted; an opening balance is replaced when it is set again. A balance is the sum of the sales paid that way, minus the refunds given that way, plus the udharo repaid that way, plus these rows; it is not stored. Udharo sales are not money received, so they are not in any balance.
 
 | Column | Type | Notes |
 | --- | --- | --- |
@@ -320,6 +338,10 @@ Every business-owned table has a `business_id` column. Repositories filter every
 | `customers` | `customers_business_name_idx (business_id, is_active, name COLLATE NOCASE)` | The customer list, by name. |
 | `sale_payments` | `sale_payments_sale_idx (sale_id, position)` | The payments of a sale, in order. |
 | `sale_payments` | `sale_payments_bank_idx (bank_id)` | Payments into a bank. |
+| `sale_payments` | `sale_payments_credit_idx (sale_id)` where `method = 'credit'` | Udharo sales, for customer balances. |
+| `credit_payments` | `credit_payments_customer_idx (customer_id, paid_at)` | A customer's repayments, for balances and history. |
+| `credit_payments` | `credit_payments_business_idx (business_id, paid_at)` | Repayments over time. |
+| `credit_payments` | `credit_payments_bank_idx (bank_id)` | Repayments into a bank. |
 | `sale_items` | `sale_items_sale_idx (sale_id, position)` | The lines of a sale, in order. |
 | `sale_items` | `sale_items_product_idx (product_id)` | Sales of a product. |
 | `sale_returns` | `sale_returns_business_number_idx (business_id, return_number)` | Unique. Return numbers per business. |
@@ -365,6 +387,7 @@ Migrations live in `src/database/migrations/`:
 | 13 | `013_sale_payment_splits.ts` | Adds `sale_payments` so one sale can be paid in several ways. Each existing sale gets one payment for its whole total, and `sales` is rebuilt without `payment_method`, `wallet` and `bank_id`. |
 | 14 | `014_sale_returns.ts` | Adds `sale_returns`, `sale_return_items` and `stock_movements.sale_return_id`. Existing data is unchanged. |
 | 15 | `015_customers.ts` | Adds `customers` and `sales.customer_id`. Existing sales have no customer. |
+| 16 | `016_customer_credit.ts` | Rebuilds `sale_payments` so `method` can be `credit`, adds `sale_returns.credit_amount` (0 for existing returns) and `credit_payments`. Existing payments are copied unchanged. |
 
 How they run (`migrations/index.ts`):
 

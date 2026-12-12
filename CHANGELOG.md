@@ -38,6 +38,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Color themes: choose Orange, Green or Blue in Settings. The color applies across the app straight away, works with Light, Dark and System, and is remembered between launches. Orange stays the default.
 - Animated launch screen.
 - Customer records: add, edit, archive and restore customers with a name, phone number and an optional address and note. The Customers tab lists them with search by name or phone. Pick a customer when making a sale, or add one from the cart; the customer shows on the sale, in the sales history and on the receipt. A customer's screen shows their sales and what they have spent after returns, with buttons to call or message them. A phone number belongs to one customer per business.
+- Udharo (credit): sell fully or partly on udharo to a chosen customer, as one of the ways to pay in the payment sheet. Each customer's balance goes up with udharo sales and down with repayments. Record a repayment with the amount, how it was paid, the date and an optional note; it is added to that cash, wallet or bank balance. A customer's screen shows what they owe and their udharo history with the balance after each entry. The Customers tab shows the total to collect and lists the customers who owe money, largest first. A return from an udharo sale first comes off what the customer still owes, and only the rest is given back.
 - Automated quality gates (lint, type checking and tests) on pull requests.
 - Apache License 2.0.
 
