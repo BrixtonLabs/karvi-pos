@@ -41,10 +41,11 @@ This roadmap shows what exists in Karvi today and what is planned. It has no del
 - 📋 Printing on receipt printers.
 - ✅ Sales history with search and date filters, sharing a sale's receipt again, and returns that refund the customer and put stock back.
 
-## 5. Customers and Credit 🚧
+## 5. Customers and Credit ✅
 
 - ✅ Customer records: add, edit, archive and restore customers, search them by name or phone, link sales to them and see their sales history.
-- 📋 Credit (Udharo) tracking and repayments.
+- ✅ Credit (Udharo): sell fully or partly on credit, record repayments, see each customer's balance and history and the total owed.
+- 📋 Payment reminders by SMS or WhatsApp.
 
 ## 6. Expenses, Suppliers and Reports 📋
 

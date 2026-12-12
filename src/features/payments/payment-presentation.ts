@@ -1,9 +1,10 @@
 import type { LucideIcon } from "lucide-react-native";
 import Banknote from "lucide-react-native/icons/banknote";
 import Landmark from "lucide-react-native/icons/landmark";
+import NotebookPen from "lucide-react-native/icons/notebook-pen";
 import Smartphone from "lucide-react-native/icons/smartphone";
 
-import { PAYMENT_METHOD_LABELS, WALLET_LABELS, WALLETS, type PaymentMethod, type PaymentTotals } from "@/domain/payment";
+import { CREDIT_LABEL, PAYMENT_METHOD_LABELS, WALLET_LABELS, WALLETS, type PaymentMethod, type PaymentTotals } from "@/domain/payment";
 import type { Tone } from "@/hooks/use-tone-color";
 import { formatMoney } from "@/lib/money";
 
@@ -14,6 +15,8 @@ export const PAYMENT_METHOD_ICONS: Record<PaymentMethod, LucideIcon> = {
   wallet: Smartphone,
   bank_transfer: Landmark,
 };
+
+export const CREDIT_ICON: LucideIcon = NotebookPen;
 
 export const PAYMENT_METHOD_TONES: Record<PaymentMethod, Tone> = {
   cash: "success",
@@ -41,5 +44,8 @@ export function paymentTotalRows(totals: PaymentTotals, currency: string): Amoun
       icon: PAYMENT_METHOD_ICONS.bank_transfer,
       tone: PAYMENT_METHOD_TONES.bank_transfer,
     },
+    ...(totals.credit > 0
+      ? [{ key: "credit", label: CREDIT_LABEL, caption: "Not paid yet", amount: formatMoney(totals.credit, currency), icon: CREDIT_ICON, tone: "warning" as const }]
+      : []),
   ];
 }

@@ -40,6 +40,7 @@ It is designed for small shops such as grocery and general stores, pharmacies, c
 - **Low stock alerts**: set a low stock level per product, filter the product list to what is running low, see the count on Home and get a notification on your device when a product reaches its level.
 - **Sales**: build a cart, set quantities and complete a sale. Give a discount on a product or on the whole sale, as an amount or a percentage. Tax is added at your business rate when tax is turned on. Record whether the customer paid by cash, eSewa, Khalti or bank transfer, and to which bank, or split the bill between them. Stock goes down automatically and recent sales show on the Sales tab and Home. Search the full sales history by sale number, product or date, share or download a sale's receipt as a PDF, and return some or all of its items with the refund and stock recorded.
 - **Customers**: save customers with their name, phone number and an optional address and note. Search them by name or phone, link a sale to a customer from the cart, and see each customer's past sales and what they have spent. Archive customers you no longer sell to and restore them later.
+- **Udharo (credit)**: sell fully or partly on credit to a customer, record their repayments in cash, by wallet or by bank, and see what each customer owes with their full history. The Customers tab shows the total to collect and who owes the most.
 - **Themes**: Orange, Green or Blue, each in light or dark, or following the system.
 
 ### In Development
@@ -52,7 +53,6 @@ It is designed for small shops such as grocery and general stores, pharmacies, c
 ### Planned
 
 - Point of sale: printing on receipt printers.
-- Customer credit (Udharo).
 - Expenses, suppliers and reports.
 - Backup, accounts and cloud sync.
 

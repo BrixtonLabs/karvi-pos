@@ -378,6 +378,11 @@ export function NewSaleScreen() {
             router.push("/banks/new");
           }}
           onClose={() => setPaying(false)}
+          customerName={customer?.name ?? null}
+          onChooseCustomer={() => {
+            setPaying(false);
+            router.push("/sale/customer");
+          }}
         />
       )}
       {discountTarget && (

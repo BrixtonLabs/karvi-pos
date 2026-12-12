@@ -32,4 +32,20 @@ describe("payment form", () => {
     ]);
     expect(issues([newPaymentLine({ method: "bank_transfer", amount: "5000" })])).toEqual([["lines.0.bankId", "Choose the bank it was paid into"]]);
   });
+
+  it("sells on udharo only with a customer, once per sale", () => {
+    const withCustomer = paymentFormSchema("NPR", 500000, true);
+    const credit = [newPaymentLine({ amount: "1000" }), newPaymentLine({ method: "credit", amount: "4000" })];
+    expect(withCustomer.parse({ split: true, lines: credit })).toEqual([
+      { method: "cash", wallet: null, bankId: null, amount: 100000 },
+      { method: "credit", wallet: null, bankId: null, amount: 400000 },
+    ]);
+
+    const problems = (target: typeof schema, lines: ReturnType<typeof newPaymentLine>[]) =>
+      (target.safeParse({ split: lines.length > 1, lines }).error?.issues ?? []).map((issue) => [issue.path.join("."), issue.message]);
+    expect(problems(schema, [newPaymentLine({ method: "credit" })])).toEqual([["lines.0.method", "Choose a customer to sell on udharo"]]);
+    expect(
+      problems(withCustomer, [newPaymentLine({ method: "credit", amount: "1000" }), newPaymentLine({ method: "credit", amount: "4000" })]),
+    ).toEqual([["lines.1.method", "Add udharo only once"]]);
+  });
 });

@@ -1,16 +1,19 @@
 import { getBankById } from "@/database/repositories/bank.repository";
+import { getCustomerBalance } from "@/database/repositories/credit.repository";
 import { getProductWithRelations, setProductStockQuantity } from "@/database/repositories/product.repository";
 import {
   createSaleReturn,
   createSaleReturnItem,
   getNextReturnNumber,
   getRefundedAmount,
+  getReturnedCredit,
   hasSaleStockMovement,
 } from "@/database/repositories/sale-return.repository";
 import { getSaleById, getSaleItems } from "@/database/repositories/sale.repository";
 import { createStockMovement } from "@/database/repositories/stock-movement.repository";
 import type { Database } from "@/database/types/database.types";
-import { isPaymentMethod, isWallet } from "@/domain/payment";
+import { splitRefund } from "@/domain/credit";
+import { creditAmountOf, isPaymentMethod, isWallet } from "@/domain/payment";
 import type { SaleWithItems } from "@/domain/sale";
 import { formatQuantity } from "@/lib/quantity";
 import { planRefund, RETURN_NOTE_MAX, type RefundInput, type ReturnLineInput, type SaleReturn } from "@/domain/sale-return";
@@ -69,12 +72,6 @@ export async function returnItems(db: Database, businessId: string, saleId: stri
     if (!sale) throw new SaleNotFoundError();
     const items = await getSaleItems(tx, sale.id);
 
-    if (refund.bankId) {
-      const bank = await getBankById(tx, businessId, refund.bankId);
-      if (!bank) throw new SaleReturnError("The bank for this refund no longer exists. Choose another one.");
-      if (!bank.isActive) throw new SaleReturnError(`"${bank.name}" is archived. Restore it or choose another bank.`);
-    }
-
     for (const line of lines) {
       const item = items.find((entry) => entry.id === line.saleItemId);
       if (!item) throw new SaleReturnError("One of the items is not part of this sale.");
@@ -85,6 +82,18 @@ export async function returnItems(db: Database, businessId: string, saleId: stri
 
     const returned = new Map(items.map((item) => [item.id, item.returnedQuantity]));
     const plan = planRefund({ ...sale, items }, lines, returned, await getRefundedAmount(tx, sale.id));
+    const saleCredit = creditAmountOf(sale.payments);
+    const split =
+      saleCredit > 0 && sale.customerId
+        ? splitRefund(plan.total, saleCredit - (await getReturnedCredit(tx, sale.id)), await getCustomerBalance(tx, businessId, sale.customerId))
+        : { credit: 0, money: plan.total };
+    const given = split.money > 0 ? refund : { method: "cash" as const, wallet: null, bankId: null };
+
+    if (given.bankId) {
+      const bank = await getBankById(tx, businessId, given.bankId);
+      if (!bank) throw new SaleReturnError("The bank for this refund no longer exists. Choose another one.");
+      if (!bank.isActive) throw new SaleReturnError(`"${bank.name}" is archived. Restore it or choose another bank.`);
+    }
 
     const returnNumber = await getNextReturnNumber(tx, businessId);
     const id = await createSaleReturn(tx, {
@@ -93,9 +102,10 @@ export async function returnItems(db: Database, businessId: string, saleId: stri
       returnNumber,
       itemCount: lines.length,
       refundAmount: plan.total,
-      refundMethod: refund.method,
-      wallet: refund.wallet,
-      bankId: refund.bankId,
+      creditAmount: split.credit,
+      refundMethod: given.method,
+      wallet: given.wallet,
+      bankId: given.bankId,
       note,
     });
 

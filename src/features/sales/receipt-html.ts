@@ -1,6 +1,6 @@
 import { karviMarkSvg } from "@/components/brand/mark-svg";
 import { formatPhone } from "@/domain/customer";
-import { PAYMENT_METHOD_LABELS, shortPaymentLabel, type PaymentMethod, type Wallet } from "@/domain/payment";
+import { CREDIT_LABEL, PAYMENT_METHOD_LABELS, shortPaymentLabel, type SalePaymentMethod, type Wallet } from "@/domain/payment";
 import type { SaleWithItems } from "@/domain/sale";
 import { discountLabel } from "@/lib/discount";
 import { formatMoney } from "@/lib/money";
@@ -50,7 +50,8 @@ function dateText(iso: string) {
   };
 }
 
-function methodText(payment: { method: PaymentMethod; wallet: Wallet | null; bankName: string | null }) {
+function methodText(payment: { method: SalePaymentMethod; wallet: Wallet | null; bankName: string | null }) {
+  if (payment.method === "credit") return CREDIT_LABEL;
   const name = shortPaymentLabel(payment);
   return payment.method === "cash" ? name : `${name} · ${PAYMENT_METHOD_LABELS[payment.method]}`;
 }
@@ -126,7 +127,7 @@ export function saleReceiptHtml(sale: SaleWithItems, business: ReceiptBusiness):
       const note = saleReturn.note ? `<div class="note">Reason: ${escapeHtml(saleReturn.note)}</div>` : "";
       return `<div class="return">
         <div class="return-head"><span>Return #${saleReturn.returnNumber}</span><span>${escapeHtml(`${when.date}, ${when.time}`)}</span></div>
-        <table>${lines}${line(`Refunded by ${escapeHtml(by)}`, money(saleReturn.refundAmount), "strong")}</table>${note}
+        <table>${lines}${saleReturn.creditAmount > 0 ? line("Taken off udharo", money(saleReturn.creditAmount), "strong") : ""}${saleReturn.refundAmount > saleReturn.creditAmount ? line(`Refunded by ${escapeHtml(by)}`, money(saleReturn.refundAmount - saleReturn.creditAmount), "strong") : ""}</table>${note}
       </div>`;
     })
     .join("");

@@ -10,6 +10,17 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
 
 export const DEFAULT_PAYMENT_METHOD: PaymentMethod = "cash";
 
+export const SALE_PAYMENT_METHODS = [...PAYMENT_METHODS, "credit"] as const;
+
+export type SalePaymentMethod = (typeof SALE_PAYMENT_METHODS)[number];
+
+export const SALE_PAYMENT_METHOD_LABELS: Record<SalePaymentMethod, string> = {
+  ...PAYMENT_METHOD_LABELS,
+  credit: "Udharo",
+};
+
+export const CREDIT_LABEL = "Udharo (credit)";
+
 export const WALLETS = ["esewa", "khalti"] as const;
 
 export type Wallet = (typeof WALLETS)[number];
@@ -40,7 +51,7 @@ export type BalanceEntryKind = (typeof BALANCE_ENTRY_KINDS)[number];
 export const MAX_SALE_PAYMENTS = 4;
 
 export type SalePaymentInput = {
-  method: PaymentMethod;
+  method: SalePaymentMethod;
   wallet: Wallet | null;
   bankId: string | null;
   amount?: number | null;
@@ -49,7 +60,7 @@ export type SalePaymentInput = {
 export type SalePaymentLine = {
   id: string;
   saleId: string;
-  method: PaymentMethod;
+  method: SalePaymentMethod;
   wallet: Wallet | null;
   bankId: string | null;
   bankName: string | null;
@@ -122,14 +133,23 @@ export type PaymentTotals = {
   cash: number;
   wallets: Record<Wallet, number>;
   bankTransfer: number;
+  credit: number;
 };
 
 export const NO_WALLET_TOTALS: Record<Wallet, number> = { esewa: 0, khalti: 0 };
 
-export const NO_PAYMENT_TOTALS: PaymentTotals = { cash: 0, wallets: NO_WALLET_TOTALS, bankTransfer: 0 };
+export const NO_PAYMENT_TOTALS: PaymentTotals = { cash: 0, wallets: NO_WALLET_TOTALS, bankTransfer: 0, credit: 0 };
 
 export function isPaymentMethod(value: unknown): value is PaymentMethod {
   return (PAYMENT_METHODS as readonly unknown[]).includes(value);
+}
+
+export function isSalePaymentMethod(value: unknown): value is SalePaymentMethod {
+  return (SALE_PAYMENT_METHODS as readonly unknown[]).includes(value);
+}
+
+export function creditAmountOf(payments: readonly { method: SalePaymentMethod; amount: number }[]): number {
+  return payments.filter((payment) => payment.method === "credit").reduce((sum, payment) => sum + payment.amount, 0);
 }
 
 export function isWallet(value: unknown): value is Wallet {
@@ -148,19 +168,22 @@ export function sameAccount(entry: { method: PaymentMethod; wallet: Wallet | nul
   return entry.method === account.method && entry.wallet === accountWallet(account) && entry.bankId === accountBankId(account);
 }
 
-export function paymentLabel(payment: { method: PaymentMethod; wallet: Wallet | null; bankName: string | null }): string {
+type LabelledPayment = { method: SalePaymentMethod; wallet: Wallet | null; bankName: string | null };
+
+export function paymentLabel(payment: LabelledPayment): string {
   if (payment.method === "wallet" && payment.wallet) return WALLET_LABELS[payment.wallet];
   if (payment.method === "bank_transfer" && payment.bankName) return `${PAYMENT_METHOD_LABELS.bank_transfer} · ${payment.bankName}`;
-  return PAYMENT_METHOD_LABELS[payment.method];
+  if (payment.method === "credit") return CREDIT_LABEL;
+  return SALE_PAYMENT_METHOD_LABELS[payment.method];
 }
 
-export function shortPaymentLabel(payment: { method: PaymentMethod; wallet: Wallet | null; bankName: string | null }): string {
+export function shortPaymentLabel(payment: LabelledPayment): string {
   if (payment.method === "wallet" && payment.wallet) return WALLET_LABELS[payment.wallet];
   if (payment.method === "bank_transfer" && payment.bankName) return payment.bankName;
-  return PAYMENT_METHOD_LABELS[payment.method];
+  return SALE_PAYMENT_METHOD_LABELS[payment.method];
 }
 
-export function salePaymentsLabel(payments: readonly { method: PaymentMethod; wallet: Wallet | null; bankName: string | null }[]): string {
+export function salePaymentsLabel(payments: readonly LabelledPayment[]): string {
   if (payments.length === 0) return PAYMENT_METHOD_LABELS.cash;
   if (payments.length === 1) return paymentLabel(payments[0]);
   return [...new Set(payments.map(shortPaymentLabel))].join(" + ");

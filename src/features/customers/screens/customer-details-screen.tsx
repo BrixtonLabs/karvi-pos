@@ -3,19 +3,23 @@ import Archive from "lucide-react-native/icons/archive";
 import ArchiveRestore from "lucide-react-native/icons/archive-arrow-up";
 import ChevronLeft from "lucide-react-native/icons/chevron-left";
 import CircleAlert from "lucide-react-native/icons/circle-exclamation-point";
+import HandCoins from "lucide-react-native/icons/hand-coins";
 import MessageSquareText from "lucide-react-native/icons/message-square-text";
+import NotebookPen from "lucide-react-native/icons/notebook-pen";
 import Pencil from "lucide-react-native/icons/pencil";
 import Phone from "lucide-react-native/icons/phone";
 import ReceiptText from "lucide-react-native/icons/receipt-text";
 import ShoppingCart from "lucide-react-native/icons/shopping-cart";
 import { useState } from "react";
-import { Alert, Linking, ScrollView, StyleSheet, View } from "react-native";
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LoadingSpinner } from "@/components/feedback/loading-spinner";
-import { AppText, Button, Card, EmptyState, IconButton, StatGrid } from "@/components/ui";
+import { AppText, Button, Card, EmptyState, IconBadge, IconButton, StatGrid } from "@/components/ui";
 import { Radius, Spacing } from "@/constants/spacing";
+import type { CreditEntry } from "@/domain/credit";
 import { formatPhone, type CustomerWithStats } from "@/domain/customer";
+import { paymentLabel } from "@/domain/payment";
 import { formatDateTime } from "@/features/products/utils/product-formatters";
 import { SalesList } from "@/features/sales/components/sales-list";
 import { useThemeColors } from "@/hooks/use-theme-colors";
@@ -26,7 +30,7 @@ import { useCartStore } from "@/stores/cart-store";
 import { useCustomerStore } from "@/stores/customer-store";
 
 import { CustomerAvatar } from "../components/customer-row";
-import { useCustomer, useCustomerSales } from "../hooks/use-customers";
+import { useCreditHistory, useCustomer, useCustomerSales } from "../hooks/use-customers";
 
 export function CustomerDetailsScreen() {
   const router = useRouter();
@@ -63,6 +67,8 @@ function CustomerDetails({ customer, onBack }: { customer: CustomerWithStats; on
   const setArchived = useCustomerStore((state) => state.setArchived);
   const setCartCustomer = useCartStore((state) => state.setCustomer);
   const { sales, error, loading, loadingMore, hasMore, loadMore } = useCustomerSales(customer.id);
+  const credit = useCreditHistory(customer.id);
+  const owes = customer.balance > 0;
   const [busy, setBusy] = useState(false);
   const phone = formatPhone(customer.phone);
 
@@ -93,7 +99,8 @@ function CustomerDetails({ customer, onBack }: { customer: CustomerWithStats; on
 
   const toggleArchived = () => {
     if (!customer.isActive) return void runArchive(false);
-    Alert.alert(`Archive ${customer.name}?`, "They won't be offered for new sales. Their past sales stay. You can restore them any time.", [
+    const owing = owes ? ` They still owe ${formatMoney(customer.balance, currency)}, and you can still record their payments.` : "";
+    Alert.alert(`Archive ${customer.name}?`, `They won't be offered for new sales. Their past sales stay.${owing} You can restore them any time.`, [
       { text: "Cancel", style: "cancel" },
       { text: "Archive", style: "destructive", onPress: () => void runArchive(true) },
     ]);
@@ -149,6 +156,32 @@ function CustomerDetails({ customer, onBack }: { customer: CustomerWithStats; on
           {customer.isActive && <Button label="Sell" icon={ShoppingCart} onPress={sellTo} style={styles.flex} />}
         </View>
 
+        {(owes || credit.entries.length > 0) && (
+          <View
+            style={[
+              styles.credit,
+              owes
+                ? { backgroundColor: withAlpha(colors.warning, 0.1), borderColor: withAlpha(colors.warning, 0.3) }
+                : { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <View style={styles.creditTop} accessible accessibilityLabel={owes ? `Owes ${formatMoney(customer.balance, currency)} in udharo` : "Owes nothing"}>
+              <IconBadge icon={NotebookPen} tone={owes ? "warning" : "success"} />
+              <View style={styles.flex}>
+                <AppText variant="caption" tone="secondary">
+                  {owes ? "Udharo to collect" : "Udharo"}
+                </AppText>
+                <AppText variant="title" style={owes ? { color: colors.warning } : undefined}>
+                  {owes ? formatMoney(customer.balance, currency) : "All paid"}
+                </AppText>
+              </View>
+            </View>
+            {owes && (
+              <Button label="Record payment" icon={HandCoins} onPress={() => router.push({ pathname: "/customer/[id]/payment", params: { id: customer.id } })} />
+            )}
+          </View>
+        )}
+
         {(customer.address || customer.note) && (
           <Card style={styles.details}>
             {customer.address && <Detail label="Address" value={customer.address} />}
@@ -170,6 +203,23 @@ function CustomerDetails({ customer, onBack }: { customer: CustomerWithStats; on
           ]}
         />
 
+        {credit.entries.length > 0 && (
+          <View style={styles.section}>
+            <AppText variant="heading" accessibilityRole="header">
+              Udharo history
+            </AppText>
+            <Card style={styles.details}>
+              {credit.entries.map((entry, index) => (
+                <View key={`${entry.kind}-${entry.id}`}>
+                  {index > 0 && <View style={[styles.divider, { backgroundColor: colors.border }]} />}
+                  <CreditEntryRow entry={entry} currency={currency} />
+                </View>
+              ))}
+            </Card>
+            {credit.hasMore && <Button label="Show more" variant="soft" loading={credit.loadingMore} onPress={credit.loadMore} />}
+          </View>
+        )}
+
         <View style={styles.section}>
           <AppText variant="heading" accessibilityRole="header">
             Past sales
@@ -187,6 +237,62 @@ function CustomerDetails({ customer, onBack }: { customer: CustomerWithStats; on
         />
       </ScrollView>
     </View>
+  );
+}
+
+function creditEntryTitle(entry: CreditEntry): string {
+  if (entry.kind === "sale") return `Sale #${entry.number} on udharo`;
+  if (entry.kind === "return") return `Return #${entry.number}`;
+  return entry.method ? `Paid · ${paymentLabel({ method: entry.method, wallet: entry.wallet, bankName: entry.bankName })}` : "Paid";
+}
+
+function CreditEntryRow({ entry, currency }: { entry: CreditEntry; currency: string }) {
+  const router = useRouter();
+  const colors = useThemeColors();
+  const title = creditEntryTitle(entry);
+  const amount = `${entry.amount > 0 ? "+" : "−"} ${formatMoney(Math.abs(entry.amount), currency)}`;
+  const when = formatDateTime(entry.at);
+  const balance = formatMoney(Math.max(entry.balanceAfter, 0), currency);
+  const content = (
+    <View style={styles.entry}>
+      <View style={styles.flex}>
+        <AppText variant="label" numberOfLines={1}>
+          {title}
+        </AppText>
+        <AppText variant="caption" tone="secondary">
+          {when} · Owed {balance}
+        </AppText>
+        {entry.note && (
+          <AppText variant="caption" tone="secondary" numberOfLines={2}>
+            {entry.note}
+          </AppText>
+        )}
+      </View>
+      <AppText variant="label" style={{ color: entry.amount > 0 ? colors.warning : colors.success }}>
+        {amount}
+      </AppText>
+    </View>
+  );
+  const label = `${title}, ${amount}, ${when}, owed ${balance} after${entry.note ? `, ${entry.note}` : ""}`;
+
+  if (!entry.saleId) {
+    return (
+      <View accessible accessibilityLabel={label}>
+        {content}
+      </View>
+    );
+  }
+  const saleId = entry.saleId;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint="Opens the sale"
+      onPress={() => router.push({ pathname: "/sale/[id]", params: { id: saleId } })}
+      style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+    >
+      {content}
+    </Pressable>
   );
 }
 
@@ -251,6 +357,23 @@ const styles = StyleSheet.create({
   },
   detail: {
     gap: Spacing.xxs,
+    paddingVertical: Spacing.md,
+  },
+  credit: {
+    gap: Spacing.lg,
+    padding: Spacing.lg,
+    borderRadius: Radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  creditTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+  },
+  entry: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: Spacing.md,
     paddingVertical: Spacing.md,
   },
   divider: {

@@ -29,6 +29,7 @@ function toSaleReturn(row: SaleReturnRow, items: SaleReturnItem[]): SaleReturn {
     itemCount: row.item_count,
     refundAmount: row.refund_amount,
     refundMethod: toPaymentMethod(row.refund_method),
+    creditAmount: row.credit_amount ?? 0,
     wallet: toWallet(row.wallet),
     bankId: row.bank_id,
     bankName: row.bank_name,
@@ -48,8 +49,8 @@ export async function getNextReturnNumber(db: SqlExecutor, businessId: string): 
 export async function createSaleReturn(db: SqlExecutor, input: NewSaleReturn & { returnNumber: number }): Promise<string> {
   const id = newId();
   await db.run(
-    `INSERT INTO sale_returns (id, business_id, sale_id, return_number, item_count, refund_amount, refund_method, wallet, bank_id, note, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO sale_returns (id, business_id, sale_id, return_number, item_count, refund_amount, credit_amount, refund_method, wallet, bank_id, note, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       input.businessId,
@@ -57,6 +58,7 @@ export async function createSaleReturn(db: SqlExecutor, input: NewSaleReturn & {
       input.returnNumber,
       input.itemCount,
       input.refundAmount,
+      input.creditAmount,
       input.refundMethod,
       input.refundMethod === "wallet" ? input.wallet : null,
       input.refundMethod === "bank_transfer" ? input.bankId : null,
@@ -99,10 +101,15 @@ export async function getRefundedAmount(db: SqlExecutor, saleId: string): Promis
   return row?.refunded ?? 0;
 }
 
+export async function getReturnedCredit(db: SqlExecutor, saleId: string): Promise<number> {
+  const row = await db.getFirst<{ credit: number | null }>("SELECT SUM(credit_amount) AS credit FROM sale_returns WHERE sale_id = ?", [saleId]);
+  return row?.credit ?? 0;
+}
+
 export async function getRefundTotalsByAccount(db: SqlExecutor, businessId: string, range?: { from: string; to: string }): Promise<AccountTotal[]> {
   const rows = await db.getAll<{ method: string; wallet: string | null; bank_id: string | null; total: number }>(
-    `SELECT refund_method AS method, wallet, bank_id, SUM(refund_amount) AS total FROM sale_returns
-      WHERE business_id = ?${range ? " AND created_at >= ? AND created_at < ?" : ""}
+    `SELECT refund_method AS method, wallet, bank_id, SUM(refund_amount - credit_amount) AS total FROM sale_returns
+      WHERE business_id = ? AND refund_amount > credit_amount${range ? " AND created_at >= ? AND created_at < ?" : ""}
       GROUP BY refund_method, wallet, bank_id`,
     range ? [businessId, range.from, range.to] : [businessId],
   );

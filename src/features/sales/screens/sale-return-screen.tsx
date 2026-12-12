@@ -11,9 +11,11 @@ import { LoadingSpinner } from "@/components/feedback/loading-spinner";
 import { EditSection, EditSheet, FormTextField as BaseTextField } from "@/components/form";
 import { AppText, Button, Card, ChipGroup, EmptyState } from "@/components/ui";
 import { Spacing } from "@/constants/spacing";
-import { PAYMENT_METHOD_LABELS, PAYMENT_METHODS, WALLET_LABELS, WALLETS, type PaymentMethod } from "@/domain/payment";
+import { splitRefund } from "@/domain/credit";
+import { creditAmountOf, PAYMENT_METHOD_LABELS, PAYMENT_METHODS, WALLET_LABELS, WALLETS, type PaymentMethod } from "@/domain/payment";
 import type { SaleItem, SaleWithItems } from "@/domain/sale";
 import { planRefund, RETURN_NOTE_MAX } from "@/domain/sale-return";
+import { useCustomer } from "@/features/customers/hooks/use-customers";
 import { useBanks } from "@/features/payments/hooks/use-banks";
 import { useThemeColors } from "@/hooks/use-theme-colors";
 import { formatMoney } from "@/lib/money";
@@ -77,8 +79,8 @@ function SaleReturnForm({ sale, onClose }: { sale: SaleWithItems; onClose: () =>
   const defaults = useMemo(() => {
     const paid = sale.payments[0];
     const bankId = paid?.bankId && banks.some((bank) => bank.id === paid.bankId) ? paid.bankId : null;
-    if (paid?.method === "bank_transfer" && !bankId) return newReturnForm({ method: "cash", wallet: null, bankId: null });
-    return newReturnForm({ method: paid?.method ?? "cash", wallet: paid?.wallet ?? null, bankId });
+    if ((paid?.method === "bank_transfer" && !bankId) || !paid || paid.method === "credit") return newReturnForm({ method: "cash", wallet: null, bankId: null });
+    return newReturnForm({ method: paid.method, wallet: paid.wallet, bankId });
   }, [sale.payments, banks]);
 
   const methods = useForm<ReturnFormInput, unknown, ReturnItemsInput>({
@@ -102,6 +104,11 @@ function SaleReturnForm({ sale, onClose }: { sale: SaleWithItems; onClose: () =>
   const returned = new Map(sale.items.map((item) => [item.id, item.returnedQuantity]));
   const plan = planRefund(sale, chosen, returned, sale.refunded);
   const refund = formatMoney(plan.total, currency);
+  const saleCredit = creditAmountOf(sale.payments);
+  const { customer } = useCustomer(saleCredit > 0 && sale.customerId ? sale.customerId : undefined);
+  const creditLeft = saleCredit - sale.returns.reduce((sum, entry) => sum + entry.creditAmount, 0);
+  const split = saleCredit > 0 ? splitRefund(plan.total, creditLeft, customer?.balance ?? 0) : { credit: 0, money: plan.total };
+  const givenBack = formatMoney(split.money, currency);
   const quantitiesError = typeof errors.quantities?.message === "string" ? errors.quantities.message : undefined;
 
   const setQuantity = (item: SaleItem, quantity: number) => {
@@ -120,11 +127,16 @@ function SaleReturnForm({ sale, onClose }: { sale: SaleWithItems; onClose: () =>
     clearErrors("bankId");
   };
 
-  const save = handleSubmit((input) =>
+  const confirmText =
+    split.credit > 0
+      ? `${formatMoney(split.credit, currency)} comes off what ${sale.customerName ?? "the customer"} owes${split.money > 0 ? ` and ${givenBack} is recorded as given back` : ""}. A return can't be undone.`
+      : `${refund} will be recorded as given back. A return can't be undone.`;
+
+  const submit = handleSubmit((input) =>
     new Promise<void>((resolve) => {
       Alert.alert(
         "Return these items?",
-        `${refund} will be recorded as given back. A return can't be undone.`,
+        confirmText,
         [
           { text: "Cancel", style: "cancel", onPress: () => resolve() },
           {
@@ -150,6 +162,11 @@ function SaleReturnForm({ sale, onClose }: { sale: SaleWithItems; onClose: () =>
       );
     }),
   );
+
+  const save = () => {
+    if (split.money === 0) setValue("method", "cash");
+    return submit();
+  };
 
   if (returnable.length === 0) {
     return (
@@ -211,22 +228,45 @@ function SaleReturnForm({ sale, onClose }: { sale: SaleWithItems; onClose: () =>
           )}
         </EditSection>
 
-        <EditSection title="Refund" description="Record how the money was given back. It is taken out of that balance.">
+        <EditSection
+          title="Refund"
+          description={
+            saleCredit > 0
+              ? "This sale was partly or fully on udharo. The refund first comes off what the customer still owes; any rest is given back."
+              : "Record how the money was given back. It is taken out of that balance."
+          }
+        >
           <View style={styles.refund}>
             <AppText tone="secondary">Refund</AppText>
             <AppText variant="heading" tone="primary">
               {refund}
             </AppText>
           </View>
-          <ChipGroup options={PAYMENT_METHODS} selected={method} labelFor={(option) => PAYMENT_METHOD_LABELS[option]} onSelect={chooseMethod} />
-          {method === "wallet" && (
+          {split.credit > 0 && (
+            <>
+              <View style={styles.refund}>
+                <AppText tone="secondary">Off udharo</AppText>
+                <AppText variant="label" style={{ color: colors.success }}>
+                  − {formatMoney(split.credit, currency)}
+                </AppText>
+              </View>
+              <View style={styles.refund}>
+                <AppText tone="secondary">Give back</AppText>
+                <AppText variant="label">{givenBack}</AppText>
+              </View>
+            </>
+          )}
+          {split.money > 0 && (
+            <ChipGroup options={PAYMENT_METHODS} selected={method} labelFor={(option) => PAYMENT_METHOD_LABELS[option]} onSelect={chooseMethod} />
+          )}
+          {split.money > 0 && method === "wallet" && (
             <Controller
               control={control}
               name="wallet"
               render={({ field }) => <ChipGroup options={WALLETS} selected={field.value} labelFor={(option) => WALLET_LABELS[option]} onSelect={field.onChange} />}
             />
           )}
-          {method === "bank_transfer" && (
+          {split.money > 0 && method === "bank_transfer" && (
             <Controller
               control={control}
               name="bankId"
