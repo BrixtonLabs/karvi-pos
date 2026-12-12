@@ -2,6 +2,7 @@ import { getMetadataNumber, METADATA_KEYS, setMetadata } from "../repositories/a
 import type { Database, SqlExecutor } from "../types/database.types";
 
 import { seedCategoryTemplates } from "./category-templates.seed";
+import { seedExpenseCategories } from "./expense-categories.seed";
 import { seedDefaultUnits } from "./units.seed";
 
 export type Seed = {
@@ -13,6 +14,7 @@ export type Seed = {
 export const SEEDS: readonly Seed[] = [
   { version: 1, name: "default_units", run: seedDefaultUnits },
   { version: 2, name: "category_templates", run: seedCategoryTemplates },
+  { version: 3, name: "expense_categories", run: seedExpenseCategories },
 ];
 
 export const LATEST_SEED_VERSION = SEEDS[SEEDS.length - 1].version;

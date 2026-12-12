@@ -4,7 +4,7 @@ import { initialSchema } from "@/database/migrations/001_initial_schema";
 import { getMetadata, METADATA_KEYS } from "@/database/repositories/app-metadata.repository";
 import { getBusinessById } from "@/database/repositories/business.repository";
 import { getCategoriesByBusiness, seedBusinessCategories } from "@/database/repositories/category.repository";
-import { runSeeds } from "@/database/seeds";
+import { LATEST_SEED_VERSION, runSeeds } from "@/database/seeds";
 import { CATEGORY_TEMPLATE_SEEDS } from "@/database/seeds/category-templates.seed";
 
 import { createTestDatabase } from "./helpers/test-database";
@@ -46,7 +46,7 @@ describe("migration 002: category templates", () => {
 
   it("upgrades to the latest schema and seed versions", async () => {
     expect(Number(await getMetadata(db, METADATA_KEYS.databaseVersion))).toBeGreaterThanOrEqual(2);
-    expect(await getMetadata(db, METADATA_KEYS.seedVersion)).toBe("2");
+    expect(await getMetadata(db, METADATA_KEYS.seedVersion)).toBe(String(LATEST_SEED_VERSION));
     const count = await db.getFirst<{ n: number }>("SELECT COUNT(*) AS n FROM category_templates");
     expect(count?.n).toBe(CATEGORY_TEMPLATE_SEEDS.length);
   });
