@@ -36,11 +36,12 @@ export function CustomerRow({ customer, currency, onPress, hint = "Opens the cus
   const colors = useThemeColors();
   const phone = formatPhone(customer.phone);
   const activity = customerActivity(customer, currency);
+  const owes = customer.balance > 0 ? formatMoney(customer.balance, currency) : null;
 
   return (
     <PressableScale
       accessibilityRole="button"
-      accessibilityLabel={`${customer.name}, ${phone}, ${activity}`}
+      accessibilityLabel={`${customer.name}, ${phone}, ${activity}${owes ? `, owes ${owes}` : ""}`}
       accessibilityHint={hint}
       accessibilityState={{ selected }}
       pressedScale={0.98}
@@ -56,6 +57,16 @@ export function CustomerRow({ customer, currency, onPress, hint = "Opens the cus
           {phone} · {activity}
         </AppText>
       </View>
+      {owes && (
+        <View style={styles.owes}>
+          <AppText variant="caption" tone="secondary">
+            Owes
+          </AppText>
+          <AppText variant="label" style={{ color: colors.warning }}>
+            {owes}
+          </AppText>
+        </View>
+      )}
       <ChevronRight size={18} color={colors.textMuted} />
     </PressableScale>
   );
@@ -73,6 +84,9 @@ const styles = StyleSheet.create({
   avatar: {
     alignItems: "center",
     justifyContent: "center",
+  },
+  owes: {
+    alignItems: "flex-end",
   },
   text: {
     flex: 1,

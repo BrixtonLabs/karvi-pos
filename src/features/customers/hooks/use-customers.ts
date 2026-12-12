@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { getDatabase } from "@/database/db";
+import type { CreditEntry, CreditSummary } from "@/domain/credit";
 import type { CustomerCounts, CustomerView, CustomerWithStats } from "@/domain/customer";
 import type { Sale } from "@/domain/sale";
 import { listSales } from "@/features/sales/services/sale.service";
@@ -8,6 +9,7 @@ import { useAppStore } from "@/stores/app-store";
 import { useCustomerStore } from "@/stores/customer-store";
 import { useSaleStore } from "@/stores/sale-store";
 
+import { CREDIT_HISTORY_PAGE_SIZE, listCreditHistory, summarizeCredit } from "../services/credit.service";
 import { countCustomers, CustomerNotFoundError, getCustomer, listCustomers } from "../services/customer.service";
 
 export const CUSTOMER_PAGE_SIZE = 30;
@@ -93,29 +95,41 @@ export function useCustomers(search: string, view: CustomerView) {
   return { customers: items, ...rest };
 }
 
-export function useCustomerCounts() {
+function useBusinessValue<T>(label: string, load: (businessId: string) => Promise<T>): T | null {
   const businessId = useAppStore((state) => state.activeBusiness?.id ?? null);
   const revision = useCustomerStore((state) => state.revision);
-  const [result, setResult] = useState<{ key: string; counts: CustomerCounts | null }>({ key: "", counts: null });
-  const key = `${businessId}:${revision}`;
+  const salesRevision = useSaleStore((state) => state.revision);
+  const [result, setResult] = useState<{ key: string; value: T | null }>({ key: "", value: null });
+  const key = `${businessId}:${revision}:${salesRevision}`;
 
   useEffect(() => {
     if (!businessId) return;
     let cancelled = false;
     (async () => {
       try {
-        const counts = await countCustomers(await getDatabase(), businessId);
-        if (!cancelled) setResult({ key, counts });
+        const value = await load(businessId);
+        if (!cancelled) setResult({ key, value });
       } catch (error) {
-        console.error("[customers] Failed to count customers", error);
+        console.error(`[customers] Failed to load ${label}`, error);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [key, businessId]);
+  }, [key, businessId, label, load]);
 
-  return result.key.startsWith(`${businessId}:`) ? result.counts : null;
+  return result.key.startsWith(`${businessId}:`) ? result.value : null;
+}
+
+const loadCounts = async (businessId: string) => countCustomers(await getDatabase(), businessId);
+const loadCreditSummary = async (businessId: string) => summarizeCredit(await getDatabase(), businessId);
+
+export function useCustomerCounts(): CustomerCounts | null {
+  return useBusinessValue("customer counts", loadCounts);
+}
+
+export function useCreditSummary(): CreditSummary | null {
+  return useBusinessValue("credit summary", loadCreditSummary);
 }
 
 type CustomerState = {
@@ -171,4 +185,16 @@ export function useCustomerSales(customerId: string) {
   );
   const { items, ...rest } = usePaged<Sale>(businessId ? JSON.stringify([businessId, customerId, revision]) : null, fetchPage);
   return { sales: items, ...rest };
+}
+
+export function useCreditHistory(customerId: string) {
+  const businessId = useAppStore((state) => state.activeBusiness?.id ?? null);
+  const revision = useCustomerStore((state) => state.revision);
+  const salesRevision = useSaleStore((state) => state.revision);
+  const fetchPage = useCallback(
+    async (offset: number) => listCreditHistory(await getDatabase(), businessId ?? "", customerId, { limit: CREDIT_HISTORY_PAGE_SIZE, offset }),
+    [businessId, customerId],
+  );
+  const { items, ...rest } = usePaged<CreditEntry>(businessId ? JSON.stringify([businessId, customerId, revision, salesRevision]) : null, fetchPage);
+  return { entries: items, ...rest };
 }
