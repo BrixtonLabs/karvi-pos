@@ -22,7 +22,7 @@ export function ThemeSelector() {
   const { preference, setPreference } = useTheme();
 
   return (
-    <Card style={styles.card} accessibilityRole="radiogroup" accessibilityLabel="Theme">
+    <Card style={styles.card} accessibilityRole="radiogroup" accessibilityLabel="Appearance">
       {OPTIONS.map(({ value, label, subtitle, icon: Icon }, index) => {
         const active = value === preference;
         return (

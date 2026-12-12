@@ -35,6 +35,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Prices stored as whole minor units (for example paisa) to avoid rounding errors.
 - Product options in a bottom sheet.
 - Light, dark and system themes, remembered between launches.
+- Color themes: choose Orange, Green or Blue in Settings. The color applies across the app straight away, works with Light, Dark and System, and is remembered between launches. Orange stays the default.
 - Animated launch screen.
 - Automated quality gates (lint, type checking and tests) on pull requests.
 - Apache License 2.0.

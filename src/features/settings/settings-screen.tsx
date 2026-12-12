@@ -5,6 +5,7 @@ import { StyleSheet, View } from "react-native";
 import { IconButton, Screen, ScreenHeader, Section } from "@/components/ui";
 import { Spacing } from "@/constants/spacing";
 
+import { ColorThemeSelector } from "./components/color-theme-selector";
 import { DeveloperTools } from "./components/developer-tools";
 import { NotificationSettings } from "./components/notification-settings";
 import { ThemeSelector } from "./components/theme-selector";
@@ -21,6 +22,9 @@ export function SettingsScreen() {
         </View>
       }
     >
+      <Section title="Color theme">
+        <ColorThemeSelector />
+      </Section>
       <Section title="Appearance">
         <ThemeSelector />
       </Section>

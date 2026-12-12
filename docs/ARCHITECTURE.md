@@ -114,6 +114,16 @@ A completed sale is never edited or deleted. Returns go through `returnItems` in
 
 The app records how a sale was paid but never takes a payment. Each sale has one or more payments in `sale_payments`, so a bill can be split between methods, up to four. A payment has a method (`cash`, `wallet` or `bank_transfer`, listed in `src/domain/payment.ts`), the wallet (`esewa` or `khalti`) for a wallet payment, the bank for a bank transfer, and an amount. A single payment can leave its amount out and covers the whole total. `completeSale` refuses split payments that don't add up to the total it works out. Banks are picked from the list of Nepali commercial and development banks in `src/domain/nepal-banks.ts`, with an "Other bank" choice for anything missing. `completeSale` checks that the bank belongs to the business and is not archived. Banks and balances live in `src/features/payments/`. A balance is not stored: `getBalances` in `balance.service.ts` adds up the sales and the balance adjustments for cash, each wallet and each bank every time it is read, so it can never drift from the records. An adjustment is a signed amount with an optional note, used for cash taken out or money moved between accounts. An opening balance is a balance adjustment of kind `opening`. Each account has at most one, and setting it again replaces it. Banks are kept in a Zustand store (`src/stores/bank-store.ts`) for the active business; `src/stores/balance-store.ts` saves adjustments and tells the balance screens to reload.
 
+### Themes
+
+A theme is two independent choices: a color theme (Orange, Green or Blue) and an appearance (Light, Dark or System). All palettes live in `Themes` in `src/constants/colors.ts`, one light and one dark set per color theme, with the same keys. `ThemeProvider` holds both choices and components read the current palette through `useThemeColors`, so a change re-renders the app without a restart. Components never use fixed colors for anything that depends on the theme.
+
+Both choices are saved on the device with `src/lib/theme-storage.ts` (the SQLite key-value store, or `localStorage` on web) and read synchronously when the app starts, so the saved theme is applied on the first frame. A missing or unknown value falls back to Orange and System.
+
+To add a color theme, add its light and dark palettes to `Themes` and its name to `COLOR_THEMES` and `COLOR_THEME_LABELS`. The settings screen and the palette tests pick it up from there.
+
+The launch screen, the brand mark, the onboarding illustrations, the app icon and the notification color are part of the brand and stay orange.
+
 ### Notifications
 
 Karvi has no server, so notifications are local: the app creates them on the device with `expo-notifications`, wrapped by `src/lib/notifications.ts` (a no-op on web). The stock service reports when an adjustment removes stock and leaves a product at or below its low stock level, and the product store then shows a low stock notification if the business has stock tracking and low stock alerts on and the device allows notifications. Because stock only changes inside the app, these appear while the app is in use. Tapping one opens the product through the `url` in the notification data, handled in the root layout.

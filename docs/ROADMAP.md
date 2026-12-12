@@ -12,7 +12,7 @@ This roadmap shows what exists in Karvi today and what is planned. It has no del
 - ✅ Business profile and personal info editing.
 - ✅ Categories from templates per business type, plus custom categories with archive and restore.
 - ✅ Fifteen default units of measure, plus custom units with archive and restore.
-- ✅ Light, dark and system themes.
+- ✅ Orange, Green and Blue color themes, each with light, dark and system appearance.
 - ✅ Automated quality gates on pull requests.
 - 📋 Switching between several businesses in the app. The data layer supports it; there is no screen yet.
 
