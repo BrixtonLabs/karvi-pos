@@ -11,7 +11,7 @@ On every launch the app:
 
 ## Tables
 
-The schema below is the result of migrations 1 to 16.
+The schema below is the result of migrations 1 to 17.
 
 ```
 owners ──< businesses ──< categories >── category_templates
@@ -34,6 +34,10 @@ owners ──< businesses ──< categories >── category_templates
                 │                 └── banks (optional)
                 │
                 ├────< banks
+                │
+                ├────< expenses >── expense_categories (built in, or the business's own)
+                │        │
+                │        └── banks (optional)
                 │
                 └────< balance_adjustments >── banks (optional)
 ```
@@ -288,9 +292,40 @@ Business-owned. Money a customer paid back towards their udharo. Rows are never 
 | `paid_at` | TEXT | When the money was received: the time of saving for today, or midday of an earlier day chosen by the owner, up to a year back. |
 | `created_at` | TEXT | When it was recorded. |
 
+### `expense_categories`
+
+Groups for expenses. Built-in categories (Rent, Salaries, Utilities, Transport and Other) are shared by every business, have no `business_id` and can't be changed; they are added by a seed. Each business can add its own.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | TEXT | Primary key. Built-in categories use stable keys such as `expcat_rent`; custom ones use UUIDs. |
+| `business_id` | TEXT | References `businesses(id)`, `ON DELETE RESTRICT`. `NULL` for built-in categories. |
+| `name` | TEXT | Required. Unique per business, ignoring case, and can't repeat a built-in name. |
+| `icon`, `color` | TEXT | From the same icons and colours as product categories. |
+| `is_default` | INTEGER | 1 for built-in categories, which always have no `business_id`. |
+| `is_active` | INTEGER | 0 when archived. Archived categories can't be chosen for new expenses. A custom category can be deleted only when no expense uses it. |
+| `created_at`, `updated_at` | TEXT | |
+
+### `expenses`
+
+Business-owned. Money spent on running the business. Expenses can be edited and deleted, and balances follow.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | TEXT | Primary key, UUID. |
+| `business_id` | TEXT | References `businesses(id)`, `ON DELETE RESTRICT`. |
+| `category_id` | TEXT | References `expense_categories(id)`, `ON DELETE RESTRICT`. A built-in category or one of the business's own. |
+| `amount` | INTEGER | Minor units. Above 0. |
+| `method` | TEXT | `cash`, `wallet` or `bank_transfer`: the balance it was paid from. |
+| `wallet` | TEXT | `esewa` or `khalti`. Set only, and always, for `wallet`. |
+| `bank_id` | TEXT | References `banks(id)`, `ON DELETE RESTRICT`. Set only, and always, for `bank_transfer`. |
+| `note` | TEXT | Optional. |
+| `spent_at` | TEXT | When it was spent: the time of saving for today, or midday of an earlier day, up to a year back. Kept when an edit doesn't change the day. |
+| `created_at`, `updated_at` | TEXT | |
+
 ### `balance_adjustments`
 
-Business-owned. Opening balances, and money added to or taken out of the cash, a wallet or a bank balance by hand. Adjustments are never edited or deleted; an opening balance is replaced when it is set again. A balance is the sum of the sales paid that way, minus the refunds given that way, plus the udharo repaid that way, plus these rows; it is not stored. Udharo sales are not money received, so they are not in any balance.
+Business-owned. Opening balances, and money added to or taken out of the cash, a wallet or a bank balance by hand. Adjustments are never edited or deleted; an opening balance is replaced when it is set again. A balance is the sum of the sales paid that way, minus the refunds given that way, plus the udharo repaid that way, minus the expenses paid that way, plus these rows; it is not stored. Udharo sales are not money received, so they are not in any balance.
 
 | Column | Type | Notes |
 | --- | --- | --- |
@@ -342,6 +377,10 @@ Every business-owned table has a `business_id` column. Repositories filter every
 | `credit_payments` | `credit_payments_customer_idx (customer_id, paid_at)` | A customer's repayments, for balances and history. |
 | `credit_payments` | `credit_payments_business_idx (business_id, paid_at)` | Repayments over time. |
 | `credit_payments` | `credit_payments_bank_idx (bank_id)` | Repayments into a bank. |
+| `expense_categories` | `expense_categories_name_idx` unique `(COALESCE(business_id, ''), name COLLATE NOCASE)` | One category per name. |
+| `expenses` | `expenses_business_spent_idx (business_id, spent_at)` | Expenses for a period. |
+| `expenses` | `expenses_category_idx (category_id, spent_at)` | Expenses in a category. |
+| `expenses` | `expenses_bank_idx (bank_id)` | Expenses paid from a bank. |
 | `sale_items` | `sale_items_sale_idx (sale_id, position)` | The lines of a sale, in order. |
 | `sale_items` | `sale_items_product_idx (product_id)` | Sales of a product. |
 | `sale_returns` | `sale_returns_business_number_idx (business_id, return_number)` | Unique. Return numbers per business. |
@@ -388,6 +427,7 @@ Migrations live in `src/database/migrations/`:
 | 14 | `014_sale_returns.ts` | Adds `sale_returns`, `sale_return_items` and `stock_movements.sale_return_id`. Existing data is unchanged. |
 | 15 | `015_customers.ts` | Adds `customers` and `sales.customer_id`. Existing sales have no customer. |
 | 16 | `016_customer_credit.ts` | Rebuilds `sale_payments` so `method` can be `credit`, adds `sale_returns.credit_amount` (0 for existing returns) and `credit_payments`. Existing payments are copied unchanged. |
+| 17 | `017_expenses.ts` | Adds `expense_categories` and `expenses`. |
 
 How they run (`migrations/index.ts`):
 
@@ -419,6 +459,7 @@ Seeds in `src/database/seeds/` insert reference data. They are versioned like mi
 
 1. `default_units`: the fifteen default units.
 2. `category_templates`: suggested categories for each business type.
+3. `expense_categories`: the five built-in expense categories.
 
 Seeds use `INSERT OR IGNORE` so they never overwrite rows.
 

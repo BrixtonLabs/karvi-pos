@@ -47,11 +47,9 @@ This roadmap shows what exists in Karvi today and what is planned. It has no del
 - ✅ Credit (Udharo): sell fully or partly on credit, record repayments, see each customer's balance and history and the total owed.
 - 📋 Payment reminders by SMS or WhatsApp.
 
-## 6. Expenses, Suppliers and Reports 📋
+## 6. Expenses, Suppliers and Reports 🚧
 
-These appear as entries in the More tab but are not built yet.
-
-- 📋 Expenses such as rent, salaries and bills.
+- ✅ Expenses such as rent, salaries and bills, with built-in and custom categories, period and category filters and totals.
 - 📋 Suppliers, purchases and payables.
 - 📋 Sales, profit and stock reports. Home shows today's sales; the profit figures are still placeholders.
 
