@@ -152,7 +152,7 @@ describe("payments", () => {
         expect.objectContaining({ method: "cash", amount: 200000, position: 1 }),
       ]);
       expect(await getBalances(db, shop.id)).toMatchObject({ cash: 200000, wallets: { esewa: 300000, khalti: 0 } });
-      expect(await summarizePayments(db, shop.id, dayRange())).toEqual({ cash: 200000, wallets: { esewa: 300000, khalti: 0 }, bankTransfer: 0 });
+      expect(await summarizePayments(db, shop.id, dayRange())).toEqual({ cash: 200000, wallets: { esewa: 300000, khalti: 0 }, bankTransfer: 0, credit: 0 });
     });
 
     it("splits across a bank and two wallets", async () => {
@@ -244,8 +244,8 @@ describe("payments", () => {
 
       const today = dayRange();
       const tomorrow = dayRange(new Date(Date.now() + 86_400_000));
-      expect(await summarizePayments(db, shop.id, today)).toEqual({ cash: 10000, wallets: { esewa: 20000, khalti: 25000 }, bankTransfer: 30000 });
-      expect(await summarizePayments(db, shop.id, tomorrow)).toEqual({ cash: 0, wallets: { esewa: 0, khalti: 0 }, bankTransfer: 0 });
+      expect(await summarizePayments(db, shop.id, today)).toEqual({ cash: 10000, wallets: { esewa: 20000, khalti: 25000 }, bankTransfer: 30000, credit: 0 });
+      expect(await summarizePayments(db, shop.id, tomorrow)).toEqual({ cash: 0, wallets: { esewa: 0, khalti: 0 }, bankTransfer: 0, credit: 0 });
     });
 
     it("lists recent adjustments and openings with their wallet or bank, newest first", async () => {

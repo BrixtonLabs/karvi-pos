@@ -16,9 +16,10 @@ import { paymentWallets } from "./012_payment_wallets";
 import { salePaymentSplits } from "./013_sale_payment_splits";
 import { saleReturns } from "./014_sale_returns";
 import { customers } from "./015_customers";
+import { customerCredit } from "./016_customer_credit";
 import type { Migration } from "./types";
 
-export const MIGRATIONS: readonly Migration[] = [initialSchema, categoryTemplates, owners, products, productStock, stockMovements, productLowStockLevel, sales, saleDiscounts, saleTax, salePayments, paymentWallets, salePaymentSplits, saleReturns, customers];
+export const MIGRATIONS: readonly Migration[] = [initialSchema, categoryTemplates, owners, products, productStock, stockMovements, productLowStockLevel, sales, saleDiscounts, saleTax, salePayments, paymentWallets, salePaymentSplits, saleReturns, customers, customerCredit];
 
 export const LATEST_DATABASE_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 

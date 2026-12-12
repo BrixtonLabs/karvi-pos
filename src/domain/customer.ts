@@ -3,7 +3,7 @@ export const CUSTOMER_PHONE_MAX = 20;
 export const CUSTOMER_ADDRESS_MAX = 160;
 export const CUSTOMER_NOTE_MAX = 300;
 
-export const CUSTOMER_VIEWS = ["active", "archived"] as const;
+export const CUSTOMER_VIEWS = ["active", "owing", "archived"] as const;
 
 export type CustomerView = (typeof CUSTOMER_VIEWS)[number];
 
@@ -23,6 +23,7 @@ export type CustomerWithStats = Customer & {
   saleCount: number;
   spent: number;
   lastSaleAt: string | null;
+  balance: number;
 };
 
 export type NewCustomer = {

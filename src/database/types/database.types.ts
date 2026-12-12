@@ -154,6 +154,7 @@ export type CustomerRow = {
   sale_count?: number;
   spent?: number | null;
   last_sale_at?: string | null;
+  balance?: number | null;
 };
 
 export type SalePaymentRow = {
@@ -215,6 +216,7 @@ export type SaleReturnRow = {
   item_count: number;
   refund_amount: number;
   refund_method: string;
+  credit_amount: number;
   wallet: string | null;
   bank_id: string | null;
   bank_name: string | null;
@@ -232,4 +234,32 @@ export type SaleReturnItemRow = {
   quantity: number;
   amount: number;
   position: number;
+};
+
+export type CreditPaymentRow = {
+  id: string;
+  business_id: string;
+  customer_id: string;
+  amount: number;
+  method: string;
+  wallet: string | null;
+  bank_id: string | null;
+  bank_name: string | null;
+  note: string | null;
+  paid_at: string;
+  created_at: string;
+};
+
+export type CreditEntryRow = {
+  kind: string;
+  id: string;
+  sale_id: string | null;
+  number: number | null;
+  at: string;
+  amount: number;
+  method: string | null;
+  wallet: string | null;
+  bank_name: string | null;
+  note: string | null;
+  balance_after: number;
 };

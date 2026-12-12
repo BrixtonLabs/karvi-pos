@@ -21,6 +21,7 @@ export type SaleReturn = {
   returnNumber: number;
   itemCount: number;
   refundAmount: number;
+  creditAmount: number;
   refundMethod: PaymentMethod;
   wallet: Wallet | null;
   bankId: string | null;

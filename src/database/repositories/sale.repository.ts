@@ -1,5 +1,15 @@
 import { isDiscountType, type Discount } from "@/lib/discount";
-import { isPaymentMethod, isWallet, type AccountTotal, type NewSalePaymentLine, type PaymentMethod, type SalePaymentLine, type Wallet } from "@/domain/payment";
+import {
+  isPaymentMethod,
+  isSalePaymentMethod,
+  isWallet,
+  type AccountTotal,
+  type NewSalePaymentLine,
+  type PaymentMethod,
+  type SalePaymentLine,
+  type SalePaymentMethod,
+  type Wallet,
+} from "@/domain/payment";
 import type { NewSale, NewSaleItem, Sale, SaleItem, SaleQuery, SalesSummary } from "@/domain/sale";
 import { returnStateOf } from "@/domain/sale-return";
 
@@ -15,6 +25,10 @@ function toDiscount(type: string | null, value: number): Discount | null {
 
 export function toPaymentMethod(value: string): PaymentMethod {
   return isPaymentMethod(value) ? value : "cash";
+}
+
+export function toSalePaymentMethod(value: string): SalePaymentMethod {
+  return isSalePaymentMethod(value) ? value : "cash";
 }
 
 export function toWallet(value: string | null): Wallet | null {
@@ -57,7 +71,7 @@ function toSalePayment(row: SalePaymentRow): SalePaymentLine {
   return {
     id: row.id,
     saleId: row.sale_id,
-    method: toPaymentMethod(row.method),
+    method: toSalePaymentMethod(row.method),
     wallet: toWallet(row.wallet),
     bankId: row.bank_id,
     bankName: row.bank_name,
@@ -266,9 +280,18 @@ export async function getSaleTotalsByAccount(
   const rows = await db.getAll<{ method: string; wallet: string | null; bank_id: string | null; total: number }>(
     `SELECT p.method, p.wallet, p.bank_id, SUM(p.amount) AS total
        FROM sale_payments p JOIN sales s ON s.id = p.sale_id
-      WHERE s.business_id = ?${range ? " AND s.created_at >= ? AND s.created_at < ?" : ""}
+      WHERE s.business_id = ? AND p.method != 'credit'${range ? " AND s.created_at >= ? AND s.created_at < ?" : ""}
       GROUP BY p.method, p.wallet, p.bank_id`,
     range ? [businessId, range.from, range.to] : [businessId],
   );
   return rows.map((row) => ({ method: toPaymentMethod(row.method), wallet: toWallet(row.wallet), bankId: row.bank_id, total: row.total }));
+}
+
+export async function getCreditSoldTotal(db: SqlExecutor, businessId: string, range: { from: string; to: string }): Promise<number> {
+  const row = await db.getFirst<{ total: number | null }>(
+    `SELECT SUM(p.amount) AS total FROM sale_payments p JOIN sales s ON s.id = p.sale_id
+      WHERE s.business_id = ? AND p.method = 'credit' AND s.created_at >= ? AND s.created_at < ?`,
+    [businessId, range.from, range.to],
+  );
+  return row?.total ?? 0;
 }

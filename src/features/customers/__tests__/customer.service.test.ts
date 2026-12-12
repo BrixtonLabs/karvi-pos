@@ -80,12 +80,12 @@ describe("customers", () => {
     await addCustomer(db, shop.id, input({ name: "Sita", phone: "9841000002" }));
 
     expect(await setCustomerArchived(db, shop.id, ram.id, true)).toMatchObject({ isActive: false });
-    expect(await countCustomers(db, shop.id)).toEqual({ active: 1, archived: 1 });
+    expect(await countCustomers(db, shop.id)).toEqual({ active: 1, owing: 0, archived: 1 });
     expect((await listCustomers(db, shop.id)).items.map((customer) => customer.name)).toEqual(["Sita"]);
     expect((await listCustomers(db, shop.id, { view: "archived" })).items.map((customer) => customer.name)).toEqual(["Ram Bahadur"]);
 
     await setCustomerArchived(db, shop.id, ram.id, false);
-    expect(await countCustomers(db, shop.id)).toEqual({ active: 2, archived: 0 });
+    expect(await countCustomers(db, shop.id)).toEqual({ active: 2, owing: 0, archived: 0 });
     await expect(setCustomerArchived(db, cafe.id, ram.id, true)).rejects.toThrow(CustomerNotFoundError);
   });
 

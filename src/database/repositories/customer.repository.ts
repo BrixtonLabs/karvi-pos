@@ -3,6 +3,7 @@ import type { Customer, CustomerChanges, CustomerCounts, CustomerQuery, Customer
 import type { CustomerRow, SqlExecutor, SqlValue } from "../types/database.types";
 import { fromSqlBoolean, newId, nowIso, toSqlBoolean } from "../utils";
 
+import { CUSTOMER_BALANCE_SQL, getCreditSummary } from "./credit.repository";
 import { escapeLike } from "./sale.repository";
 
 export const DEFAULT_CUSTOMER_PAGE_SIZE = 30;
@@ -12,7 +13,8 @@ const STATS = `
   (SELECT COUNT(*) FROM sales s WHERE s.customer_id = c.id) AS sale_count,
   (SELECT COALESCE(SUM(s.total), 0) FROM sales s WHERE s.customer_id = c.id)
     - (SELECT COALESCE(SUM(r.refund_amount), 0) FROM sale_returns r JOIN sales s ON s.id = r.sale_id WHERE s.customer_id = c.id) AS spent,
-  (SELECT MAX(s.created_at) FROM sales s WHERE s.customer_id = c.id) AS last_sale_at`;
+  (SELECT MAX(s.created_at) FROM sales s WHERE s.customer_id = c.id) AS last_sale_at,
+  ${CUSTOMER_BALANCE_SQL} AS balance`;
 
 function toCustomer(row: CustomerRow): Customer {
   return {
@@ -29,7 +31,7 @@ function toCustomer(row: CustomerRow): Customer {
 }
 
 function toCustomerWithStats(row: CustomerRow): CustomerWithStats {
-  return { ...toCustomer(row), saleCount: row.sale_count ?? 0, spent: row.spent ?? 0, lastSaleAt: row.last_sale_at ?? null };
+  return { ...toCustomer(row), saleCount: row.sale_count ?? 0, spent: row.spent ?? 0, lastSaleAt: row.last_sale_at ?? null, balance: row.balance ?? 0 };
 }
 
 export async function getCustomerById(db: SqlExecutor, businessId: string, id: string): Promise<CustomerWithStats | null> {
@@ -45,8 +47,13 @@ export async function findCustomerByPhone(db: SqlExecutor, businessId: string, p
 export async function getCustomersByBusiness(db: SqlExecutor, businessId: string, query: CustomerQuery = {}): Promise<CustomerWithStats[]> {
   const limit = Math.min(Math.max(query.limit ?? DEFAULT_CUSTOMER_PAGE_SIZE, 1), MAX_CUSTOMER_PAGE_SIZE);
   const offset = Math.max(query.offset ?? 0, 0);
-  const where = ["c.business_id = ?", "c.is_active = ?"];
-  const params: SqlValue[] = [businessId, toSqlBoolean((query.view ?? "active") === "active")];
+  const view = query.view ?? "active";
+  const where = ["c.business_id = ?"];
+  const params: SqlValue[] = [businessId];
+  if (view !== "owing") {
+    where.push("c.is_active = ?");
+    params.push(toSqlBoolean(view === "active"));
+  }
   const term = query.search?.trim() ?? "";
   if (term) {
     const digits = term.replace(/\D/g, "");
@@ -58,10 +65,12 @@ export async function getCustomersByBusiness(db: SqlExecutor, businessId: string
       params.push(`%${escapeLike(term)}%`, `%${escapeLike(term)}%`);
     }
   }
-  const rows = await db.getAll<CustomerRow>(
-    `SELECT c.*, ${STATS} FROM customers c WHERE ${where.join(" AND ")} ORDER BY c.name COLLATE NOCASE ASC, c.created_at ASC LIMIT ? OFFSET ?`,
-    [...params, limit, offset],
-  );
+  const select = `SELECT c.*, ${STATS} FROM customers c WHERE ${where.join(" AND ")}`;
+  const sql =
+    view === "owing"
+      ? `SELECT * FROM (${select}) WHERE balance > 0 ORDER BY balance DESC, name COLLATE NOCASE ASC LIMIT ? OFFSET ?`
+      : `${select} ORDER BY c.name COLLATE NOCASE ASC, c.created_at ASC LIMIT ? OFFSET ?`;
+  const rows = await db.getAll<CustomerRow>(sql, [...params, limit, offset]);
   return rows.map(toCustomerWithStats);
 }
 
@@ -70,7 +79,8 @@ export async function getCustomerCounts(db: SqlExecutor, businessId: string): Pr
     "SELECT SUM(is_active = 1) AS active, SUM(is_active = 0) AS archived FROM customers WHERE business_id = ?",
     [businessId],
   );
-  return { active: row?.active ?? 0, archived: row?.archived ?? 0 };
+  const owing = await getCreditSummary(db, businessId);
+  return { active: row?.active ?? 0, owing: owing.customers, archived: row?.archived ?? 0 };
 }
 
 export async function createCustomer(db: SqlExecutor, input: NewCustomer): Promise<CustomerWithStats> {

@@ -15,7 +15,7 @@ import {
 import { getReturnsBySale } from "@/database/repositories/sale-return.repository";
 import { createStockMovement } from "@/database/repositories/stock-movement.repository";
 import type { Database, SqlExecutor } from "@/database/types/database.types";
-import { DEFAULT_PAYMENT_METHOD, isPaymentMethod, isWallet, MAX_SALE_PAYMENTS, type SalePaymentInput } from "@/domain/payment";
+import { DEFAULT_PAYMENT_METHOD, isSalePaymentMethod, isWallet, MAX_SALE_PAYMENTS, type SalePaymentInput } from "@/domain/payment";
 import { isLowStock, type ProductWithRelations } from "@/domain/product";
 import { SALE_MAX_LINES, type Sale, type SaleLineInput, type SaleQuery, type SalesSummary, type SaleWithItems } from "@/domain/sale";
 import { BusinessRequiredError } from "@/features/products/services/product.service";
@@ -105,8 +105,9 @@ function checkPayments(payments: readonly SalePaymentInput[]): SalePaymentInput[
   if (payments.length === 0) throw new SaleError("Choose how this sale was paid.");
   if (payments.length > MAX_SALE_PAYMENTS) throw new SaleError(`A sale can be split into at most ${MAX_SALE_PAYMENTS} payments.`);
   const split = payments.length > 1;
+  if (payments.filter((payment) => payment.method === "credit").length > 1) throw new SaleError("Add udharo only once in a sale.");
   return payments.map((payment) => {
-    if (!isPaymentMethod(payment.method)) throw new SaleError("Choose how this sale was paid.");
+    if (!isSalePaymentMethod(payment.method)) throw new SaleError("Choose how this sale was paid.");
     if (payment.method === "wallet" && !isWallet(payment.wallet)) throw new SaleError("Choose eSewa or Khalti for this sale.");
     if (payment.method === "bank_transfer" && !payment.bankId) throw new SaleError("Choose the bank this sale was paid into.");
     const amount = payment.amount ?? null;
@@ -139,6 +140,7 @@ export async function completeSale(
     if (!business) throw new BusinessRequiredError();
 
     const customerId = options.customerId ?? null;
+    if (!customerId && payments.some((payment) => payment.method === "credit")) throw new SaleError("Choose a customer to sell on udharo.");
     if (customerId) {
       const customer = await getCustomerById(tx, businessId, customerId);
       if (!customer) throw new SaleError("The customer for this sale no longer exists. Choose another one.");
