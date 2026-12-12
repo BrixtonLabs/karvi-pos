@@ -135,7 +135,25 @@ export type SaleRow = {
   tax_rate: number;
   tax_amount: number;
   total: number;
+  customer_id: string | null;
+  customer_name?: string | null;
+  customer_phone?: string | null;
   created_at: string;
+};
+
+export type CustomerRow = {
+  id: string;
+  business_id: string;
+  name: string;
+  phone: string;
+  address: string | null;
+  note: string | null;
+  is_active: number;
+  created_at: string;
+  updated_at: string;
+  sale_count?: number;
+  spent?: number | null;
+  last_sale_at?: string | null;
 };
 
 export type SalePaymentRow = {

@@ -24,6 +24,7 @@ export async function dropAllTables(db: Database): Promise<void> {
     DROP TABLE IF EXISTS sale_payments;
     DROP TABLE IF EXISTS sale_items;
     DROP TABLE IF EXISTS sales;
+    DROP TABLE IF EXISTS customers;
     DROP TABLE IF EXISTS banks;
     DROP TABLE IF EXISTS products;
     DROP TABLE IF EXISTS categories;
