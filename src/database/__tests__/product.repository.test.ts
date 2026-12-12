@@ -158,8 +158,8 @@ describe("product repository", () => {
     expect(names(await getProductsByBusiness(db, businessId, { limit: 2 }))).toEqual(["apple", "Fanta"]);
     expect(names(await getProductsByBusiness(db, businessId, { limit: 2, offset: 2 }))).toEqual(["Sprite"]);
 
-    expect(await getProductCounts(db, businessId)).toEqual({ active: 2, archived: 1 });
-    expect(await getProductCounts(db, "missing")).toEqual({ active: 0, archived: 0 });
+    expect(await getProductCounts(db, businessId)).toEqual({ active: 2, archived: 1, lowStock: 0 });
+    expect(await getProductCounts(db, "missing")).toEqual({ active: 0, archived: 0, lowStock: 0 });
   });
 
   it("updates fields while preserving identity and creation time", async () => {
@@ -189,8 +189,8 @@ describe("product repository", () => {
     const coke = await createProduct(db, product());
     expect(await countProductReferences(db, coke.id)).toBe(0);
 
-    await db.exec(`CREATE TABLE sale_items (id TEXT PRIMARY KEY, product_id TEXT REFERENCES products (id))`);
-    await db.run("INSERT INTO sale_items (id, product_id) VALUES ('s1', ?), ('s2', ?)", [coke.id, coke.id]);
+    await db.exec(`CREATE TABLE quote_items (id TEXT PRIMARY KEY, product_id TEXT REFERENCES products (id))`);
+    await db.run("INSERT INTO quote_items (id, product_id) VALUES ('s1', ?), ('s2', ?)", [coke.id, coke.id]);
 
     expect(await countProductReferences(db, coke.id)).toBe(2);
   });

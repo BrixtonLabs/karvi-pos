@@ -82,3 +82,31 @@ export async function updateUnit(db: SqlExecutor, id: string, changes: UnitUpdat
 export async function archiveUnit(db: SqlExecutor, id: string): Promise<Unit> {
   return updateUnit(db, id, { isActive: false });
 }
+
+export async function restoreUnit(db: SqlExecutor, id: string): Promise<Unit> {
+  return updateUnit(db, id, { isActive: true });
+}
+
+export async function deleteUnit(db: SqlExecutor, id: string): Promise<void> {
+  await db.run("DELETE FROM units WHERE id = ?", [id]);
+}
+
+export async function findUnitByName(db: SqlExecutor, name: string, excludeId?: string): Promise<Unit | null> {
+  const row = await db.getFirst<UnitRow>(
+    `SELECT * FROM units WHERE name = ? COLLATE NOCASE ${excludeId ? "AND id != ?" : ""} LIMIT 1`,
+    excludeId ? [name.trim(), excludeId] : [name.trim()],
+  );
+  return row ? toUnit(row) : null;
+}
+
+export async function countProductsUsingUnit(db: SqlExecutor, id: string): Promise<number> {
+  const row = await db.getFirst<{ total: number }>("SELECT COUNT(*) AS total FROM products WHERE unit_id = ?", [id]);
+  return row?.total ?? 0;
+}
+
+export async function getUnitProductCounts(db: SqlExecutor): Promise<Map<string, number>> {
+  const rows = await db.getAll<{ unit_id: string; total: number }>(
+    "SELECT unit_id, COUNT(*) AS total FROM products WHERE unit_id IS NOT NULL GROUP BY unit_id",
+  );
+  return new Map(rows.map((row) => [row.unit_id, row.total]));
+}

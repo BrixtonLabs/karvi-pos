@@ -9,17 +9,24 @@ import UserPlus from "lucide-react-native/icons/user-plus";
 import Wallet from "lucide-react-native/icons/wallet";
 
 import type { QuickActionData, StatItem } from "@/components/ui";
+import type { SalesSummary } from "@/domain/sale";
 import { formatCurrency } from "@/lib/format";
+import { formatMoney } from "@/lib/money";
 
-export const HOME_STATS: readonly StatItem[] = [
-  { label: "Today's sales", value: formatCurrency(0), icon: TrendingUp, tone: "primary" },
-  { label: "Total orders", value: "0", icon: ReceiptText, tone: "info" },
-  { label: "Today's profit", value: formatCurrency(0), icon: Wallet, tone: "success" },
-  { label: "Low stock", value: "0", hint: "products", icon: TriangleAlert, tone: "warning" },
-];
+export function homeStats(today: SalesSummary, currency: string): StatItem[] {
+  return [
+    { label: "Today's sales", value: formatMoney(today.total, currency), icon: TrendingUp, tone: "primary" },
+    { label: "Sales today", value: String(today.count), icon: ReceiptText, tone: "info" },
+    { label: "Today's profit", value: formatCurrency(0), icon: Wallet, tone: "success" },
+  ];
+}
+
+export function lowStockStat(count: number): StatItem {
+  return { label: "Low stock", value: String(count), hint: count === 1 ? "product" : "products", icon: TriangleAlert, tone: "warning" };
+}
 
 export const HOME_QUICK_ACTIONS: readonly (QuickActionData & { href: Href })[] = [
-  { label: "New sale", icon: ShoppingCart, href: "/sales" },
+  { label: "New sale", icon: ShoppingCart, href: "/sale/new" },
   { label: "Add product", icon: PackagePlus, href: "/products" },
   { label: "Add customer", icon: UserPlus, href: "/customers" },
   { label: "Stock", icon: Package, href: "/products" },

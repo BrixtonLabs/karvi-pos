@@ -6,14 +6,16 @@ import CircleAlert from "lucide-react-native/icons/circle-exclamation-point";
 import Coins from "lucide-react-native/icons/coins";
 import FileText from "lucide-react-native/icons/file-text";
 import Hash from "lucide-react-native/icons/hash";
+import Layers from "lucide-react-native/icons/layers";
 import Package from "lucide-react-native/icons/package";
 import Tag from "lucide-react-native/icons/tag";
+import TriangleAlert from "lucide-react-native/icons/triangle-exclamation-point";
 import { useMemo } from "react";
-import { Controller, FormProvider, useForm } from "react-hook-form";
+import { Controller, FormProvider, useForm, useWatch } from "react-hook-form";
 import { StyleSheet, View } from "react-native";
 
 import { LoadingSpinner } from "@/components/feedback/loading-spinner";
-import { EditSection, EditSheet, FormSwitchRow as BaseSwitchRow, FormTextField as BaseTextField } from "@/components/form";
+import { EditSection, EditSheet, FormSwitchRow as BaseSwitchRow, FormTextField as BaseTextField, ReadOnlyField } from "@/components/form";
 import { Card, EmptyState } from "@/components/ui";
 import { Spacing } from "@/constants/spacing";
 import type { Business } from "@/domain/business";
@@ -25,6 +27,9 @@ import {
   type ProductWithRelations,
 } from "@/domain/product";
 import { useCategories } from "@/features/categories/hooks/use-categories";
+import { lowStockAlertsEnabled } from "@/features/stock/low-stock";
+import { prepareLowStockNotifications } from "@/features/stock/low-stock-notifier";
+import { useUnits } from "@/features/units/hooks/use-units";
 import { useThemeColors } from "@/hooks/use-theme-colors";
 import { currencyConfig } from "@/lib/money";
 import { useAppStore } from "@/stores/app-store";
@@ -33,7 +38,6 @@ import { ProductCategorySelector } from "../components/product-category-selector
 import { ProductUnitSelector } from "../components/product-unit-selector";
 import { useProduct } from "../hooks/use-product";
 import { useProductActions } from "../hooks/use-products";
-import { useUnits } from "../hooks/use-units";
 import {
   newProductDefaults,
   productFormSchema,
@@ -42,6 +46,7 @@ import {
   type ProductFormValues,
 } from "../schemas/product.schema";
 import { ProductValidationError } from "../services/product.service";
+import { stockLabel } from "../utils/product-formatters";
 
 const FormTextField = BaseTextField<ProductFormInput>;
 const FormSwitchRow = BaseSwitchRow<ProductFormInput>;
@@ -119,19 +124,20 @@ function ProductForm({ business, product, initialCategoryId = null }: ProductFor
       ? { id: product.unitId, name: product.unitName ?? "Unit" }
       : null;
 
+  const [trackStock, unitId] = useWatch({ control, name: ["trackStock", "unitId"] });
+  const showStock = business.stockTrackingEnabled && trackStock;
+  const unitSymbol = units.find((unit) => unit.id === unitId)?.symbol ?? (unitId === product?.unitId ? (product?.unitSymbol ?? undefined) : undefined);
+
   const close = () => (router.canGoBack() ? router.back() : router.replace("/products"));
 
   const save = handleSubmit(async () => {
     clearErrors("root");
     const input = getValues();
     try {
-      if (product) {
-        await update(product.id, input);
-        close();
-      } else {
-        const created = await create(input);
-        router.replace({ pathname: "/product/[id]", params: { id: created.id } });
-      }
+      const saved = product ? await update(product.id, input) : await create(input);
+      if (saved.trackStock && saved.lowStockLevel !== null) void prepareLowStockNotifications(business);
+      if (product) close();
+      else router.replace({ pathname: "/product/[id]", params: { id: saved.id } });
     } catch (error) {
       if (error instanceof ProductValidationError) {
         setError(error.field, { message: error.message }, { shouldFocus: true });
@@ -244,11 +250,38 @@ function ProductForm({ business, product, initialCategoryId = null }: ProductFor
               title="Track stock"
               description={
                 business.stockTrackingEnabled
-                  ? "Count this product's quantity once inventory is available."
+                  ? "Keep a stock quantity for this product."
                   : "Stock tracking is off for your business. You can still turn it on for this product."
               }
             />
           </Card>
+          {showStock &&
+            (product ? (
+              <ReadOnlyField label="Stock on hand" icon={Layers} value={stockLabel(product)} />
+            ) : (
+              <FormTextField
+                name="openingStock"
+                label="Opening stock"
+                icon={Layers}
+                suffix={unitSymbol}
+                placeholder="0"
+                keyboardType="decimal-pad"
+                inputMode="decimal"
+                hint="Optional. How much you have right now."
+              />
+            ))}
+          {showStock && lowStockAlertsEnabled(business) && (
+            <FormTextField
+              name="lowStockLevel"
+              label="Low stock level"
+              icon={TriangleAlert}
+              suffix={unitSymbol}
+              placeholder="e.g. 5"
+              keyboardType="decimal-pad"
+              inputMode="decimal"
+              hint="Optional. You get a low stock alert when stock reaches this level."
+            />
+          )}
         </EditSection>
 
         <EditSection title="Identification" description="Optional. Must be unique in this business.">

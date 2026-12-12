@@ -20,3 +20,16 @@ export type NewUnit = {
 };
 
 export type UnitUpdate = Partial<Pick<Unit, "name" | "symbol" | "unitType" | "isActive">>;
+
+export type UnitWithUsage = Unit & { productCount: number };
+
+export const UNIT_NAME_MAX = 30;
+export const UNIT_SYMBOL_MAX = 10;
+
+export const UNIT_TYPE_LABELS: Record<UnitType, string> = {
+  count: "Count",
+  weight: "Weight",
+  volume: "Volume",
+  length: "Length",
+  packaging: "Packaging",
+};

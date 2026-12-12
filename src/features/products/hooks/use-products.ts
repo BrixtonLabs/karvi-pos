@@ -14,6 +14,8 @@ export type ProductFilters = {
   status: ProductStatus;
   categoryId: string | null;
   search: string;
+  lowStock?: boolean;
+  inStock?: boolean;
 };
 
 type ListState = {
@@ -38,8 +40,8 @@ export function useProducts(filters: ProductFilters) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
-  const { status, categoryId, search } = filters;
-  const key = JSON.stringify([businessId, status, categoryId, search.trim(), revision, reloads]);
+  const { status, categoryId, search, lowStock = false, inStock = false } = filters;
+  const key = JSON.stringify([businessId, status, categoryId, search.trim(), lowStock, inStock, revision, reloads]);
 
   useEffect(() => {
     if (!businessId) return;
@@ -50,6 +52,8 @@ export function useProducts(filters: ProductFilters) {
           status,
           categoryId,
           search,
+          lowStock,
+          inStock,
           limit: PRODUCT_PAGE_SIZE,
         });
         if (!cancelled) setState({ key, businessId, items: page.items, hasMore: page.hasMore, error: null });
@@ -62,7 +66,7 @@ export function useProducts(filters: ProductFilters) {
     return () => {
       cancelled = true;
     };
-  }, [key, businessId, status, categoryId, search]);
+  }, [key, businessId, status, categoryId, search, lowStock, inStock]);
 
   const current = state.businessId === businessId ? state : EMPTY;
   const settled = current.key === key;
@@ -75,6 +79,8 @@ export function useProducts(filters: ProductFilters) {
         status,
         categoryId,
         search,
+        lowStock,
+        inStock,
         limit: PRODUCT_PAGE_SIZE,
         offset: current.items.length,
       });
@@ -86,7 +92,7 @@ export function useProducts(filters: ProductFilters) {
     } finally {
       setLoadingMore(false);
     }
-  }, [businessId, settled, current.hasMore, current.items.length, loadingMore, status, categoryId, search, key]);
+  }, [businessId, settled, current.hasMore, current.items.length, loadingMore, status, categoryId, search, lowStock, inStock, key]);
 
   const refresh = useCallback(() => {
     setRefreshing(true);

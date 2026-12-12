@@ -1,41 +1,51 @@
 import { useRouter } from "expo-router";
 import Receipt from "lucide-react-native/icons/receipt";
-import TriangleAlert from "lucide-react-native/icons/triangle-exclamation-point";
 
 import { EmptyState, Screen, Section, StatGrid } from "@/components/ui";
+import { SalesList } from "@/features/sales/components/sales-list";
+import { useSalesOverview } from "@/features/sales/hooks/use-sales";
+import { useAppStore } from "@/stores/app-store";
 
 import { HomeHeader } from "./components/home-header";
+import { LowStockAlerts } from "./components/low-stock-alerts";
 import { ProfitOverview } from "./components/profit-overview";
 import { QuickActions } from "./components/quick-actions";
-import { HOME_STATS } from "./home-data";
+import { homeStats, lowStockStat } from "./home-data";
+import { useLowStock } from "./hooks/use-low-stock";
+
+const RECENT_ON_HOME = 5;
 
 export function HomeScreen() {
   const router = useRouter();
+  const lowStock = useLowStock();
+  const currency = useAppStore((state) => state.activeBusiness?.currency ?? "NPR");
+  const sales = useSalesOverview();
+  const base = homeStats(sales.today, currency);
+  const stats = lowStock.enabled ? [...base, lowStockStat(lowStock.total)] : base;
+  const recent = sales.recent.slice(0, RECENT_ON_HOME);
 
   return (
     <Screen header={<HomeHeader />}>
-      <StatGrid items={HOME_STATS} />
+      <StatGrid items={stats} />
       <Section title="Quick actions">
         <QuickActions />
       </Section>
       <Section title="Profit overview">
         <ProfitOverview />
       </Section>
-      <Section title="Low-stock alerts" actionLabel="View stock" onActionPress={() => router.navigate("/products")}>
-        <EmptyState
-          icon={TriangleAlert}
-          title="All stocked up"
-          message="Products running low on stock will show up here."
-        />
-      </Section>
-      <Section title="Recent transactions" actionLabel="See all" onActionPress={() => router.navigate("/sales")}>
-        <EmptyState
-          icon={Receipt}
-          title="No transactions yet"
-          message="Your latest sales and payments will appear here."
-          actionLabel="Start a sale"
-          onActionPress={() => router.navigate("/sales")}
-        />
+      {lowStock.enabled && <LowStockAlerts products={lowStock.products} total={lowStock.total} error={lowStock.error} />}
+      <Section title="Recent sales" actionLabel="See all" onActionPress={() => router.navigate("/sales")}>
+        {recent.length > 0 ? (
+          <SalesList sales={recent} currency={currency} />
+        ) : (
+          <EmptyState
+            icon={Receipt}
+            title="No sales yet"
+            message="Your latest sales will appear here."
+            actionLabel="Start a sale"
+            onActionPress={() => router.push("/sale/new")}
+          />
+        )}
       </Section>
     </Screen>
   );

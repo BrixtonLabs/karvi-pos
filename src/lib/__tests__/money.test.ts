@@ -1,4 +1,4 @@
-import { formatMoney, MAX_MINOR_AMOUNT, parseMoney, toMoneyInput } from "../money";
+import { formatMoney, lineTotal, MAX_MINOR_AMOUNT, parseMoney, toMoneyInput } from "../money";
 
 describe("parseMoney", () => {
   it.each([
@@ -42,5 +42,30 @@ describe("formatMoney and toMoneyInput", () => {
     }
     expect(toMoneyInput(10050, "NPR")).toBe("100.50");
     expect(toMoneyInput(10000, "NPR")).toBe("100");
+  });
+});
+
+describe("lineTotal", () => {
+  it.each([
+    [6000, 2000, 12000],
+    [9550, 1500, 14325],
+    [9999, 333, 3330],
+    [100, 5, 1],
+    [100, 4, 0],
+    [0, 5000, 0],
+    [6000, 0, 0],
+  ])("prices %p minor units for %p thousandths as %p", (unitPrice, quantity, expected) => {
+    expect(lineTotal(unitPrice, quantity)).toBe(expected);
+  });
+
+  it("handles large amounts exactly", () => {
+    expect(lineTotal(999_999_999, 999_999)).toBe(999_998_999_000);
+  });
+
+  it("rejects totals above the supported maximum and invalid input", () => {
+    expect(lineTotal(MAX_MINOR_AMOUNT, 2000)).toBeNull();
+    expect(lineTotal(-1, 1000)).toBeNull();
+    expect(lineTotal(100, -1000)).toBeNull();
+    expect(lineTotal(100.5, 1000)).toBeNull();
   });
 });

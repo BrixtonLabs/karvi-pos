@@ -33,19 +33,24 @@ It is designed for small shops such as grocery and general stores, pharmacies, c
 - **Onboarding**: choose a business type, enter business and owner details, and set preferences for tax, stock tracking and low stock alerts.
 - **Business profile**: edit business details and the owner's personal information.
 - **Categories**: ready-made categories for the chosen business type, plus custom categories with icons and colours. Archive and restore.
-- **Units of measure**: fifteen built-in units, from pieces and dozens to kilograms, litres and cartons.
+- **Units of measure**: fifteen built-in units, from pieces and dozens to kilograms, litres and cartons, plus custom units such as strips or bundles. Archive and restore.
 - **Products**: add, edit, view, archive, restore and delete products, with cost and selling prices, SKU, barcode, category and unit. Search by name, SKU or barcode, and filter by status and category.
-- **Themes**: light, dark or follow the system.
+- **Stock quantities**: set an opening stock when adding a product and see the stock on hand on the product list and details, for businesses with stock tracking turned on.
+- **Stock adjustments**: add or remove stock with a reason such as received, damaged, expired, lost or correction, and see the full history of changes on each product.
+- **Low stock alerts**: set a low stock level per product, filter the product list to what is running low, see the count on Home and get a notification on your device when a product reaches its level.
+- **Sales**: build a cart, set quantities and complete a sale. Give a discount on a product or on the whole sale, as an amount or a percentage. Tax is added at your business rate when tax is turned on. Record whether the customer paid by cash, eSewa, Khalti or bank transfer, and to which bank, or split the bill between them. Stock goes down automatically and recent sales show on the Sales tab and Home. Search the full sales history by sale number, product or date, share or download a sale's receipt as a PDF, and return some or all of its items with the refund and stock recorded.
+- **Themes**: Orange, Green or Blue, each in light or dark, or following the system.
 
 ### In Development
 
 - Product photos (stored by the database; the photo picker is not built yet).
-- Home dashboard, Sales and Customers tabs: their layouts exist, but they do not show real data yet.
+- **Cash and bank**: see how much was sold through cash, eSewa, Khalti and each bank. Add any number of banks from a list of Nepali banks, set opening balances, and adjust the balances with a note.
+- Sales: printing receipts on a receipt printer is not built yet.
+- Customers tab and the profit figures on Home: their layouts exist, but they do not show real data yet.
 
 ### Planned
 
-- Inventory: stock levels, adjustments and low stock alerts.
-- Point of sale: cart, tax, payments, receipts and returns.
+- Point of sale: printing on receipt printers.
 - Customers and credit (Udharo).
 - Expenses, suppliers and reports.
 - Backup, accounts and cloud sync.

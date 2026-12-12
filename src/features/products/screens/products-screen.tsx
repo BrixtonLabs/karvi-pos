@@ -2,6 +2,7 @@ import { useRouter } from "expo-router";
 import Archive from "lucide-react-native/icons/archive";
 import CircleAlert from "lucide-react-native/icons/circle-exclamation-point";
 import Package from "lucide-react-native/icons/package";
+import PackageCheck from "lucide-react-native/icons/package-check";
 import PackagePlus from "lucide-react-native/icons/package-plus";
 import Search from "lucide-react-native/icons/search";
 import Tags from "lucide-react-native/icons/tags";
@@ -12,18 +13,21 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LoadingSpinner } from "@/components/feedback/loading-spinner";
 import { ChipGroup, EmptyState, IconButton, ScreenHeader, SearchField } from "@/components/ui";
 import { Spacing } from "@/constants/spacing";
-import type { ProductStatus, ProductWithRelations } from "@/domain/product";
+import type { ProductListView, ProductStatus, ProductWithRelations } from "@/domain/product";
 import { useCategories } from "@/features/categories/hooks/use-categories";
+import { lowStockAlertsEnabled } from "@/features/stock/low-stock";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useThemeColors } from "@/hooks/use-theme-colors";
 import { useAppStore } from "@/stores/app-store";
+import { useProductStore } from "@/stores/product-store";
 
 import { useProductActionsSheet } from "../components/product-actions-sheet";
 import { ProductCard } from "../components/product-card";
 import { useProductActions, useProductCounts, useProducts } from "../hooks/use-products";
 import { ProductValidationError } from "../services/product.service";
 
-const STATUSES: readonly ProductStatus[] = ["active", "archived"];
+const VIEWS: readonly ProductListView[] = ["active", "archived"];
+const VIEWS_WITH_LOW_STOCK: readonly ProductListView[] = ["active", "low", "archived"];
 const ALL = "__all__";
 
 function messageOf(error: unknown) {
@@ -35,11 +39,17 @@ export function ProductsScreen() {
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();
   const currency = useAppStore((state) => state.activeBusiness?.currency ?? "NPR");
+  const stockTrackingEnabled = useAppStore((state) => state.activeBusiness?.stockTrackingEnabled ?? false);
+  const lowStockEnabled = useAppStore((state) => lowStockAlertsEnabled(state.activeBusiness));
+  const selectedView = useProductStore((state) => state.listView);
+  const setSelectedView = useProductStore((state) => state.setListView);
   const { active: categories } = useCategories();
   const counts = useProductCounts();
   const { setArchived } = useProductActions();
 
-  const [status, setStatus] = useState<ProductStatus>("active");
+  const view: ProductListView = selectedView === "low" && !lowStockEnabled ? "active" : selectedView;
+  const lowStock = view === "low";
+  const status: ProductStatus = view === "archived" ? "archived" : "active";
   const [selectedCategory, setSelectedCategory] = useState<string>(ALL);
   const [query, setQuery] = useState("");
   const search = useDebouncedValue(query.trim(), 250);
@@ -50,6 +60,7 @@ export function ProductsScreen() {
     status,
     categoryId,
     search,
+    lowStock,
   });
 
   const addProduct = useCallback(
@@ -62,6 +73,11 @@ export function ProductsScreen() {
   );
   const editProduct = useCallback(
     (product: ProductWithRelations) => router.push({ pathname: "/product/[id]/edit", params: { id: product.id } }),
+    [router],
+  );
+
+  const adjustStock = useCallback(
+    (product: ProductWithRelations) => router.push({ pathname: "/product/[id]/adjust-stock", params: { id: product.id } }),
     [router],
   );
 
@@ -98,18 +114,21 @@ export function ProductsScreen() {
     onEdit: editProduct,
     onArchive: confirmArchive,
     onRestore: restoreProduct,
+    onAdjustStock: stockTrackingEnabled ? adjustStock : undefined,
   });
 
   const renderItem = useCallback(
     ({ item }: { item: ProductWithRelations }) => (
-      <ProductCard product={item} currency={currency} onOpen={openProduct} onMore={showActions} />
+      <ProductCard product={item} currency={currency} showStock={stockTrackingEnabled} showLowStock={lowStockEnabled} onOpen={openProduct} onMore={showActions} />
     ),
-    [currency, openProduct, showActions],
+    [currency, stockTrackingEnabled, lowStockEnabled, openProduct, showActions],
   );
 
   const activeCount = counts?.active ?? 0;
   const archivedCount = counts?.archived ?? 0;
-  const filtered = search !== "" || categoryId !== null;
+  const lowStockCount = counts?.lowStock ?? 0;
+  const filtered = search !== "" || categoryId !== null || lowStock;
+  const kind = lowStock ? "low stock" : status;
 
   let empty;
   if (error) {
@@ -121,7 +140,19 @@ export function ProductsScreen() {
       </View>
     );
   } else if (search !== "") {
-    empty = <EmptyState icon={Search} title="No matches" message={`No ${status} product matches "${search}".`} />;
+    empty = <EmptyState icon={Search} title="No matches" message={`No ${kind} product matches "${search}".`} />;
+  } else if (lowStock) {
+    empty = (
+      <EmptyState
+        icon={PackageCheck}
+        title="Nothing is running low"
+        message={
+          categoryId
+            ? `No product in ${categoryNames.get(categoryId)} is at or below its low stock level.`
+            : "Products at or below their low stock level will appear here. Set a level on each product you want to watch."
+        }
+      />
+    );
   } else if (categoryId) {
     empty = (
       <EmptyState
@@ -155,10 +186,12 @@ export function ProductsScreen() {
       />
       <SearchField placeholder="Search by name, SKU or barcode" value={query} onChangeText={setQuery} />
       <ChipGroup
-        options={STATUSES}
-        selected={status}
-        onSelect={setStatus}
-        labelFor={(option) => (option === "active" ? `Active (${activeCount})` : `Archived (${archivedCount})`)}
+        options={lowStockEnabled ? VIEWS_WITH_LOW_STOCK : VIEWS}
+        selected={view}
+        onSelect={setSelectedView}
+        labelFor={(option) =>
+          option === "active" ? `Active (${activeCount})` : option === "low" ? `Low stock (${lowStockCount})` : `Archived (${archivedCount})`
+        }
       />
       {categories.length > 0 && (
         <ChipGroup

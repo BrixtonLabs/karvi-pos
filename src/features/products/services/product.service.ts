@@ -13,6 +13,7 @@ import {
   restoreProduct,
   updateProduct,
 } from "@/database/repositories/product.repository";
+import { createStockMovement } from "@/database/repositories/stock-movement.repository";
 import { getUnitById } from "@/database/repositories/unit.repository";
 import type { Database, SqlExecutor } from "@/database/types/database.types";
 import type { Business } from "@/domain/business";
@@ -20,7 +21,7 @@ import type { Product, ProductCounts, ProductQuery, ProductWithRelations } from 
 
 import { productFormSchema, type ProductFormInput, type ProductFormValues } from "../schemas/product.schema";
 
-export type ProductField = "sku" | "barcode" | "categoryId" | "unitId";
+export type ProductField = "sku" | "barcode" | "categoryId" | "unitId" | "openingStock" | "lowStockLevel";
 
 export class ProductValidationError extends Error {
   constructor(
@@ -123,6 +124,7 @@ function toChanges(values: ProductFormValues) {
     sellingPrice: values.sellingPrice,
     imageUri: values.imageUri,
     trackStock: values.trackStock,
+    lowStockLevel: values.lowStockLevel,
   };
 }
 
@@ -152,7 +154,20 @@ export async function addProduct(db: Database, businessId: string, input: Produc
     await assertCategoryAssignable(tx, businessId, values.categoryId);
     await assertUnitAssignable(tx, values.unitId);
     await assertIdentifiersAvailable(tx, businessId, values);
-    const created = await createProduct(tx, { businessId, ...toChanges(values) }).catch(translateConstraintError);
+    const created = await createProduct(tx, {
+      businessId,
+      ...toChanges(values),
+      stockQuantity: values.trackStock ? values.openingStock : 0,
+    }).catch(translateConstraintError);
+    if (created.stockQuantity > 0) {
+      await createStockMovement(tx, {
+        businessId,
+        productId: created.id,
+        reason: "opening",
+        quantityChange: created.stockQuantity,
+        quantityAfter: created.stockQuantity,
+      });
+    }
     return getOwnedProduct(tx, businessId, created.id);
   });
 }

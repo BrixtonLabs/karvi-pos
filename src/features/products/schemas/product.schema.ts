@@ -10,6 +10,7 @@ import {
   type Product,
 } from "@/domain/product";
 import { parseMoney, toMoneyInput } from "@/lib/money";
+import { parseQuantity, toQuantityInput } from "@/lib/quantity";
 import { optionalText } from "@/lib/validation";
 
 export const DEFAULT_UNIT_ID = "unit_piece";
@@ -30,6 +31,30 @@ function moneyField(currency: string, label: string, required: boolean) {
     .transform((value) => (value === "" ? 0 : (parseMoney(value, currency) ?? 0)));
 }
 
+function quantityField() {
+  return z
+    .string()
+    .trim()
+    .superRefine((value, ctx) => {
+      if (value !== "" && parseQuantity(value) === null) {
+        ctx.addIssue({ code: "custom", message: "Enter a valid quantity, like 12 or 2.5" });
+      }
+    })
+    .transform((value) => (value === "" ? 0 : (parseQuantity(value) ?? 0)));
+}
+
+function optionalQuantityField() {
+  return z
+    .string()
+    .trim()
+    .superRefine((value, ctx) => {
+      if (value !== "" && parseQuantity(value) === null) {
+        ctx.addIssue({ code: "custom", message: "Enter a valid quantity, like 5 or 2.5" });
+      }
+    })
+    .transform((value) => (value === "" ? null : parseQuantity(value)));
+}
+
 export function productFormSchema(currency: string) {
   return z.object({
     name: z
@@ -45,6 +70,8 @@ export function productFormSchema(currency: string) {
     costPrice: moneyField(currency, "cost price", false),
     sellingPrice: moneyField(currency, "selling price", true),
     trackStock: z.boolean(),
+    openingStock: quantityField(),
+    lowStockLevel: optionalQuantityField(),
     imageUri: z.string().min(1).nullable(),
   });
 }
@@ -64,6 +91,8 @@ export function newProductDefaults(business: Pick<Business, "stockTrackingEnable
     costPrice: "",
     sellingPrice: "",
     trackStock: business.stockTrackingEnabled,
+    openingStock: "",
+    lowStockLevel: "",
     imageUri: null,
   };
 }
@@ -79,6 +108,8 @@ export function toProductFormInput(product: Product, currency: string): ProductF
     costPrice: product.costPrice === 0 ? "" : toMoneyInput(product.costPrice, currency),
     sellingPrice: toMoneyInput(product.sellingPrice, currency),
     trackStock: product.trackStock,
+    openingStock: "",
+    lowStockLevel: product.lowStockLevel === null ? "" : toQuantityInput(product.lowStockLevel),
     imageUri: product.imageUri,
   };
 }
