@@ -16,7 +16,7 @@ export const BUSINESS_MENU: readonly MenuItemData[] = [
   { title: "Banks", subtitle: "Accounts customers transfer to", icon: Landmark, tone: "info", href: "/banks" },
   { title: "Categories", subtitle: "Organize your products", icon: Tags, tone: "warning", href: "/categories" },
   { title: "Units", subtitle: "Pieces, kilograms, packets and more", icon: Ruler, tone: "primary", href: "/units" },
-  { title: "Expenses", subtitle: "Rent, salaries, bills and more", icon: Wallet, tone: "danger" },
+  { title: "Expenses", subtitle: "Rent, salaries, bills and more", icon: Wallet, tone: "danger", href: "/expenses" },
   { title: "Reports", subtitle: "Sales, profit and stock reports", icon: ChartColumn, tone: "info" },
   { title: "Suppliers", subtitle: "Purchases and payables", icon: Truck, tone: "success" },
 ];
