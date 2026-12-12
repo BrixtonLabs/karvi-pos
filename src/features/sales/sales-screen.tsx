@@ -3,6 +3,8 @@ import CircleAlert from "lucide-react-native/icons/circle-exclamation-point";
 import History from "lucide-react-native/icons/rotate-ccw-clock";
 
 import { EmptyState, Screen, ScreenHeader, Section, StatGrid } from "@/components/ui";
+import { AmountList } from "@/features/payments/components/amount-list";
+import { paymentTotalRows } from "@/features/payments/payment-presentation";
 import { useAppStore } from "@/stores/app-store";
 
 import { NewSaleBanner } from "./components/new-sale-banner";
@@ -13,7 +15,7 @@ import { salesStats } from "./sales-data";
 export function SalesScreen() {
   const router = useRouter();
   const currency = useAppStore((state) => state.activeBusiness?.currency ?? "NPR");
-  const { today, recent, error } = useSalesOverview();
+  const { today, payments, recent, error } = useSalesOverview();
 
   const newSale = () => router.push("/sale/new");
 
@@ -30,7 +32,12 @@ export function SalesScreen() {
     <Screen header={<ScreenHeader title="Sales" subtitle="Sell and see what you sold" />}>
       <NewSaleBanner onPress={newSale} />
       <StatGrid items={salesStats(today, currency)} />
-      <Section title="Recent sales">{history}</Section>
+      <Section title="Today by payment" actionLabel="Balances" onActionPress={() => router.push("/balances")}>
+        <AmountList rows={paymentTotalRows(payments, currency)} />
+      </Section>
+      <Section title="Recent sales" actionLabel={recent.length > 0 ? "See all" : undefined} onActionPress={() => router.push("/sale/history")}>
+        {history}
+      </Section>
     </Screen>
   );
 }

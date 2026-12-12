@@ -228,6 +228,199 @@ describe("sale service", () => {
     });
   });
 
+  describe("discounts", () => {
+    it("saves a sale without discounts as before", async () => {
+      const coke = await addProduct(db, shop.id, productInput({ openingStock: "24" }));
+
+      const { sale } = await completeSale(db, shop.id, [{ productId: coke.id, quantity: 2000 }]);
+
+      expect(sale).toMatchObject({ subtotal: 12000, discount: null, discountAmount: 0, total: 12000 });
+      expect(sale.items[0]).toMatchObject({ discount: null, discountAmount: 0, lineTotal: 12000 });
+    });
+
+    it("takes an amount or a percentage off a line", async () => {
+      const coke = await addProduct(db, shop.id, productInput({ openingStock: "24" }));
+      const rice = await addProduct(db, shop.id, productInput({ name: "Rice", sellingPrice: "95.50", openingStock: "50" }));
+
+      const { sale } = await completeSale(db, shop.id, [
+        { productId: coke.id, quantity: 2000, discount: { type: "amount", value: 1000 } },
+        { productId: rice.id, quantity: 1500, discount: { type: "percent", value: 1000 } },
+      ]);
+
+      expect(sale.items[0]).toMatchObject({ discount: { type: "amount", value: 1000 }, discountAmount: 1000, lineTotal: 11000 });
+      expect(sale.items[1]).toMatchObject({ discount: { type: "percent", value: 1000 }, discountAmount: 1433, lineTotal: 12892 });
+      expect(sale).toMatchObject({ subtotal: 23892, discount: null, discountAmount: 0, total: 23892 });
+      expect(await getSale(db, shop.id, sale.id)).toEqual(sale);
+    });
+
+    it("takes a discount off the whole sale, after line discounts", async () => {
+      const coke = await addProduct(db, shop.id, productInput({ openingStock: "24" }));
+      const lines = [{ productId: coke.id, quantity: 2000, discount: { type: "amount" as const, value: 2000 } }];
+
+      const percent = await completeSale(db, shop.id, lines, { discount: { type: "percent", value: 500 } });
+      const amount = await completeSale(db, shop.id, lines, { discount: { type: "amount", value: 250 } });
+
+      expect(percent.sale).toMatchObject({ subtotal: 10000, discount: { type: "percent", value: 500 }, discountAmount: 500, total: 9500 });
+      expect(amount.sale).toMatchObject({ subtotal: 10000, discount: { type: "amount", value: 250 }, discountAmount: 250, total: 9750 });
+    });
+
+    it("allows a discount of the full amount", async () => {
+      const coke = await addProduct(db, shop.id, productInput({ openingStock: "24" }));
+
+      const { sale } = await completeSale(db, shop.id, [{ productId: coke.id, quantity: 1000 }], { discount: { type: "percent", value: 10000 } });
+
+      expect(sale).toMatchObject({ subtotal: 6000, discountAmount: 6000, total: 0 });
+    });
+
+    it("refuses a line discount larger than the line", async () => {
+      const coke = await addProduct(db, shop.id, productInput({ openingStock: "24" }));
+
+      await expect(
+        completeSale(db, shop.id, [{ productId: coke.id, quantity: 1000, discount: { type: "amount", value: 6001 } }]),
+      ).rejects.toThrow(/more than its amount/);
+      expect(await saleCount()).toBe(0);
+      expect(await stockOf(coke.id)).toBe(24000);
+    });
+
+    it("refuses a sale discount larger than the sale", async () => {
+      const coke = await addProduct(db, shop.id, productInput({ openingStock: "24" }));
+      const lines = [{ productId: coke.id, quantity: 1000, discount: { type: "amount" as const, value: 1000 } }];
+
+      await expect(completeSale(db, shop.id, lines, { discount: { type: "amount", value: 5001 } })).rejects.toThrow(/more than the total/);
+      await expect(completeSale(db, shop.id, lines, { discount: { type: "amount", value: 5000 } })).resolves.toBeDefined();
+      expect(await saleCount()).toBe(1);
+    });
+
+    it.each([
+      ["a percentage above 100", { type: "percent" as const, value: 10001 }],
+      ["a zero discount", { type: "amount" as const, value: 0 }],
+      ["a negative discount", { type: "amount" as const, value: -500 }],
+      ["an unknown type", { type: "bogus" as "amount", value: 500 }],
+    ])("rejects %s on a line and on the sale", async (_label, discount) => {
+      const coke = await addProduct(db, shop.id, productInput({ openingStock: "24" }));
+
+      await expect(completeSale(db, shop.id, [{ productId: coke.id, quantity: 1000, discount }])).rejects.toBeInstanceOf(SaleError);
+      await expect(completeSale(db, shop.id, [{ productId: coke.id, quantity: 1000 }], { discount })).rejects.toBeInstanceOf(SaleError);
+      expect(await saleCount()).toBe(0);
+    });
+
+    it("keeps the discount when the product price changes later", async () => {
+      const coke = await addProduct(db, shop.id, productInput({ openingStock: "24" }));
+      const { sale } = await completeSale(db, shop.id, [{ productId: coke.id, quantity: 1000, discount: { type: "percent", value: 1000 } }]);
+
+      await editProduct(db, shop.id, coke.id, { ...toProductFormInput(coke, "NPR"), sellingPrice: "100" });
+
+      expect((await getSale(db, shop.id, sale.id)).items[0]).toMatchObject({ unitPrice: 6000, discountAmount: 600, lineTotal: 5400 });
+    });
+
+    it("adds up the discounts given in a day", async () => {
+      const coke = await addProduct(db, shop.id, productInput({ openingStock: "100" }));
+      await completeSale(db, shop.id, [{ productId: coke.id, quantity: 2000, discount: { type: "amount", value: 1000 } }], {
+        discount: { type: "amount", value: 500 },
+      });
+      await completeSale(db, shop.id, [{ productId: coke.id, quantity: 1000 }]);
+
+      expect(await summarizeSales(db, shop.id, dayRange())).toEqual({ count: 2, total: 16500, discount: 1500, tax: 0, returns: 0, refunded: 0 });
+    });
+
+    it("still reduces stock by the full quantity", async () => {
+      const coke = await addProduct(db, shop.id, productInput({ openingStock: "24" }));
+
+      await completeSale(db, shop.id, [{ productId: coke.id, quantity: 4000, discount: { type: "percent", value: 5000 } }]);
+
+      expect(await stockOf(coke.id)).toBe(20000);
+    });
+  });
+
+  describe("tax", () => {
+    it("adds no tax when the business has tax turned off", async () => {
+      const coke = await addProduct(db, shop.id, productInput({ openingStock: "24" }));
+
+      const { sale } = await completeSale(db, shop.id, [{ productId: coke.id, quantity: 2000 }]);
+
+      expect(sale).toMatchObject({ subtotal: 12000, taxRate: 0, taxAmount: 0, total: 12000 });
+    });
+
+    it("adds tax at the business rate on top of the subtotal", async () => {
+      await updateBusiness(db, shop.id, { taxEnabled: true, defaultTaxRate: 13 });
+      const coke = await addProduct(db, shop.id, productInput({ openingStock: "24" }));
+
+      const { sale } = await completeSale(db, shop.id, [{ productId: coke.id, quantity: 2000 }]);
+
+      expect(sale).toMatchObject({ subtotal: 12000, discountAmount: 0, taxRate: 1300, taxAmount: 1560, total: 13560 });
+      expect(sale.items[0]).toMatchObject({ unitPrice: 6000, lineTotal: 12000 });
+      expect(await getSale(db, shop.id, sale.id)).toEqual(sale);
+    });
+
+    it("taxes the amount left after discounts", async () => {
+      await updateBusiness(db, shop.id, { taxEnabled: true, defaultTaxRate: 13 });
+      const coke = await addProduct(db, shop.id, productInput({ openingStock: "24" }));
+
+      const { sale } = await completeSale(db, shop.id, [{ productId: coke.id, quantity: 2000, discount: { type: "amount", value: 1000 } }], {
+        discount: { type: "percent", value: 1000 },
+      });
+
+      expect(sale).toMatchObject({ subtotal: 11000, discountAmount: 1100, taxRate: 1300, taxAmount: 1287, total: 11187 });
+    });
+
+    it("supports a rate with decimals and rounds to the nearest minor unit", async () => {
+      await updateBusiness(db, shop.id, { taxEnabled: true, defaultTaxRate: 12.5 });
+      const rice = await addProduct(db, shop.id, productInput({ name: "Rice", sellingPrice: "99.99", openingStock: "50" }));
+
+      const { sale } = await completeSale(db, shop.id, [{ productId: rice.id, quantity: 1000 }]);
+
+      expect(sale).toMatchObject({ subtotal: 9999, taxRate: 1250, taxAmount: 1250, total: 11249 });
+    });
+
+    it("keeps the rate a sale was made with when the business rate changes", async () => {
+      await updateBusiness(db, shop.id, { taxEnabled: true, defaultTaxRate: 13 });
+      const coke = await addProduct(db, shop.id, productInput({ openingStock: "24" }));
+      const before = await completeSale(db, shop.id, [{ productId: coke.id, quantity: 1000 }]);
+
+      await updateBusiness(db, shop.id, { defaultTaxRate: 5 });
+      const after = await completeSale(db, shop.id, [{ productId: coke.id, quantity: 1000 }]);
+      await updateBusiness(db, shop.id, { taxEnabled: false });
+      const off = await completeSale(db, shop.id, [{ productId: coke.id, quantity: 1000 }]);
+
+      expect(await getSale(db, shop.id, before.sale.id)).toMatchObject({ taxRate: 1300, taxAmount: 780, total: 6780 });
+      expect(after.sale).toMatchObject({ taxRate: 500, taxAmount: 300, total: 6300 });
+      expect(off.sale).toMatchObject({ taxRate: 0, taxAmount: 0, total: 6000 });
+    });
+
+    it("adds no tax when tax is on but no rate is set, or the sale is fully discounted", async () => {
+      await updateBusiness(db, shop.id, { taxEnabled: true, defaultTaxRate: null });
+      const coke = await addProduct(db, shop.id, productInput({ openingStock: "24" }));
+      const noRate = await completeSale(db, shop.id, [{ productId: coke.id, quantity: 1000 }]);
+
+      await updateBusiness(db, shop.id, { defaultTaxRate: 13 });
+      const free = await completeSale(db, shop.id, [{ productId: coke.id, quantity: 1000 }], { discount: { type: "percent", value: 10000 } });
+
+      expect(noRate.sale).toMatchObject({ taxRate: 0, taxAmount: 0, total: 6000 });
+      expect(free.sale).toMatchObject({ taxRate: 0, taxAmount: 0, total: 0 });
+    });
+
+    it("uses each business's own tax setting", async () => {
+      await updateBusiness(db, shop.id, { taxEnabled: true, defaultTaxRate: 13 });
+      const coke = await addProduct(db, shop.id, productInput({ openingStock: "24" }));
+      const coffee = await addProduct(db, cafe.id, productInput({ name: "Coffee", openingStock: "24" }));
+
+      const taxed = await completeSale(db, shop.id, [{ productId: coke.id, quantity: 1000 }]);
+      const untaxed = await completeSale(db, cafe.id, [{ productId: coffee.id, quantity: 1000 }]);
+
+      expect(taxed.sale.taxAmount).toBe(780);
+      expect(untaxed.sale.taxAmount).toBe(0);
+    });
+
+    it("adds up the tax collected in a day", async () => {
+      await updateBusiness(db, shop.id, { taxEnabled: true, defaultTaxRate: 13 });
+      const coke = await addProduct(db, shop.id, productInput({ openingStock: "100" }));
+      await completeSale(db, shop.id, [{ productId: coke.id, quantity: 2000 }]);
+      await completeSale(db, shop.id, [{ productId: coke.id, quantity: 1000 }]);
+
+      expect(await summarizeSales(db, shop.id, dayRange())).toEqual({ count: 2, total: 20340, discount: 0, tax: 2340, returns: 0, refunded: 0 });
+    });
+  });
+
   describe("rejections", () => {
     it.each([
       ["an empty cart", []],
@@ -301,9 +494,9 @@ describe("sale service", () => {
       const today = dayRange();
       const tomorrow = dayRange(new Date(Date.now() + 24 * 60 * 60 * 1000));
 
-      expect(await summarizeSales(db, shop.id, today)).toEqual({ count: 2, total: 18000 });
-      expect(await summarizeSales(db, shop.id, tomorrow)).toEqual({ count: 0, total: 0 });
-      expect(await summarizeSales(db, cafe.id, today)).toEqual({ count: 0, total: 0 });
+      expect(await summarizeSales(db, shop.id, today)).toEqual({ count: 2, total: 18000, discount: 0, tax: 0, returns: 0, refunded: 0 });
+      expect(await summarizeSales(db, shop.id, tomorrow)).toEqual({ count: 0, total: 0, discount: 0, tax: 0, returns: 0, refunded: 0 });
+      expect(await summarizeSales(db, cafe.id, today)).toEqual({ count: 0, total: 0, discount: 0, tax: 0, returns: 0, refunded: 0 });
     });
   });
 

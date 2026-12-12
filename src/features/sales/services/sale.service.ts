@@ -1,21 +1,27 @@
+import { getBankById } from "@/database/repositories/bank.repository";
 import { getBusinessById } from "@/database/repositories/business.repository";
 import { getProductWithRelations, setProductStockQuantity } from "@/database/repositories/product.repository";
 import {
   createSale,
   createSaleItem,
+  createSalePayment,
   getNextSaleNumber,
   getSaleById,
   getSaleItems,
   getSalesByBusiness,
   getSalesSummary,
 } from "@/database/repositories/sale.repository";
+import { getReturnsBySale } from "@/database/repositories/sale-return.repository";
 import { createStockMovement } from "@/database/repositories/stock-movement.repository";
 import type { Database, SqlExecutor } from "@/database/types/database.types";
+import { DEFAULT_PAYMENT_METHOD, isPaymentMethod, isWallet, MAX_SALE_PAYMENTS, type SalePaymentInput } from "@/domain/payment";
 import { isLowStock, type ProductWithRelations } from "@/domain/product";
-import { SALE_MAX_LINES, type Sale, type SaleLineInput, type SalesSummary, type SaleWithItems } from "@/domain/sale";
+import { SALE_MAX_LINES, type Sale, type SaleLineInput, type SaleQuery, type SalesSummary, type SaleWithItems } from "@/domain/sale";
 import { BusinessRequiredError } from "@/features/products/services/product.service";
-import { lineTotal, MAX_MINOR_AMOUNT } from "@/lib/money";
+import { discountAmount, isValidDiscount, type Discount } from "@/lib/discount";
+import { formatMoney, lineTotal, MAX_MINOR_AMOUNT } from "@/lib/money";
 import { MAX_QUANTITY } from "@/lib/quantity";
+import { taxAmount, taxRateOf } from "@/lib/tax";
 
 export class SaleError extends Error {
   constructor(message: string) {
@@ -60,35 +66,90 @@ export type SalesPage = {
   hasMore: boolean;
 };
 
-function mergeLines(lines: readonly SaleLineInput[]): SaleLineInput[] {
-  const merged = new Map<string, number>();
+function mergeLines(lines: readonly SaleLineInput[]): Required<SaleLineInput>[] {
+  const merged = new Map<string, Required<SaleLineInput>>();
   for (const line of lines) {
     if (!line.productId) throw new SaleError("A product in this sale is missing.");
     if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0) throw new SaleError("Every product in a sale needs a quantity above zero.");
-    merged.set(line.productId, (merged.get(line.productId) ?? 0) + line.quantity);
+    if (line.discount && !isValidDiscount(line.discount)) throw new SaleError("One of the discounts is not valid.");
+    const existing = merged.get(line.productId);
+    merged.set(line.productId, {
+      productId: line.productId,
+      quantity: (existing?.quantity ?? 0) + line.quantity,
+      discount: line.discount ?? existing?.discount ?? null,
+    });
   }
   if (merged.size === 0) throw new SaleError("Add at least one product to the sale.");
   if (merged.size > SALE_MAX_LINES) throw new SaleError(`A sale can have at most ${SALE_MAX_LINES} products.`);
-  for (const quantity of merged.values()) {
-    if (quantity > MAX_QUANTITY) throw new SaleError("One of the quantities is too large.");
+  for (const line of merged.values()) {
+    if (line.quantity > MAX_QUANTITY) throw new SaleError("One of the quantities is too large.");
   }
-  return [...merged].map(([productId, quantity]) => ({ productId, quantity }));
+  return [...merged.values()];
 }
 
 async function loadSale(db: SqlExecutor, businessId: string, id: string): Promise<SaleWithItems> {
   const sale = await getSaleById(db, businessId, id);
   if (!sale) throw new SaleNotFoundError();
-  return { ...sale, items: await getSaleItems(db, sale.id) };
+  const [items, returns] = await Promise.all([getSaleItems(db, sale.id), getReturnsBySale(db, businessId, sale.id)]);
+  return { ...sale, items, returns };
 }
 
-export async function completeSale(db: Database, businessId: string, lines: readonly SaleLineInput[]): Promise<CompletedSale> {
+export type CompleteSaleOptions = {
+  discount?: Discount | null;
+  payments?: readonly SalePaymentInput[];
+};
+
+function checkPayments(payments: readonly SalePaymentInput[]): SalePaymentInput[] {
+  if (payments.length === 0) throw new SaleError("Choose how this sale was paid.");
+  if (payments.length > MAX_SALE_PAYMENTS) throw new SaleError(`A sale can be split into at most ${MAX_SALE_PAYMENTS} payments.`);
+  const split = payments.length > 1;
+  return payments.map((payment) => {
+    if (!isPaymentMethod(payment.method)) throw new SaleError("Choose how this sale was paid.");
+    if (payment.method === "wallet" && !isWallet(payment.wallet)) throw new SaleError("Choose eSewa or Khalti for this sale.");
+    if (payment.method === "bank_transfer" && !payment.bankId) throw new SaleError("Choose the bank this sale was paid into.");
+    const amount = payment.amount ?? null;
+    if (split && amount === null) throw new SaleError("Enter how much was paid each way.");
+    if (amount !== null && (!Number.isSafeInteger(amount) || amount < (split ? 1 : 0) || amount > MAX_MINOR_AMOUNT)) {
+      throw new SaleError("One of the payment amounts is not valid.");
+    }
+    return {
+      method: payment.method,
+      wallet: payment.method === "wallet" ? payment.wallet : null,
+      bankId: payment.method === "bank_transfer" ? payment.bankId : null,
+      amount,
+    };
+  });
+}
+
+export async function completeSale(
+  db: Database,
+  businessId: string,
+  lines: readonly SaleLineInput[],
+  options: CompleteSaleOptions = {},
+): Promise<CompletedSale> {
   const merged = mergeLines(lines);
+  const saleDiscount = options.discount ?? null;
+  if (saleDiscount && !isValidDiscount(saleDiscount)) throw new SaleError("The discount on this sale is not valid.");
+  const payments = checkPayments(options.payments ?? [{ method: DEFAULT_PAYMENT_METHOD, wallet: null, bankId: null }]);
 
   return db.transaction(async (tx) => {
     const business = await getBusinessById(tx, businessId);
     if (!business) throw new BusinessRequiredError();
 
-    const priced: { product: ProductWithRelations; quantity: number; total: number; deductsStock: boolean }[] = [];
+    for (const bankId of new Set(payments.map((payment) => payment.bankId).filter((id): id is string => id !== null))) {
+      const bank = await getBankById(tx, businessId, bankId);
+      if (!bank) throw new SaleError("The bank for this sale no longer exists. Choose another one.");
+      if (!bank.isActive) throw new SaleError(`"${bank.name}" is archived. Restore it or choose another bank.`);
+    }
+
+    const priced: {
+      product: ProductWithRelations;
+      quantity: number;
+      discount: Discount | null;
+      discountAmount: number;
+      total: number;
+      deductsStock: boolean;
+    }[] = [];
     const shortages: StockShortage[] = [];
     let subtotal = 0;
 
@@ -97,8 +158,11 @@ export async function completeSale(db: Database, businessId: string, lines: read
       if (!product) throw new SaleError("A product in this sale no longer exists. Remove it and try again.");
       if (!product.isActive) throw new SaleError(`"${product.name}" is archived. Remove it from the sale or restore it first.`);
 
-      const total = lineTotal(product.sellingPrice, line.quantity);
-      if (total === null) throw new SaleError(`The amount for "${product.name}" is too large.`);
+      const gross = lineTotal(product.sellingPrice, line.quantity);
+      if (gross === null) throw new SaleError(`The amount for "${product.name}" is too large.`);
+      const lineDiscount = discountAmount(gross, line.discount);
+      if (lineDiscount === null) throw new SaleError(`The discount on "${product.name}" is more than its amount.`);
+      const total = gross - lineDiscount;
       subtotal += total;
       if (subtotal > MAX_MINOR_AMOUNT) throw new SaleError("The total for this sale is too large.");
 
@@ -112,21 +176,49 @@ export async function completeSale(db: Database, businessId: string, lines: read
           available: product.stockQuantity,
         });
       }
-      priced.push({ product, quantity: line.quantity, total, deductsStock });
+      priced.push({ product, quantity: line.quantity, discount: lineDiscount > 0 ? line.discount : null, discountAmount: lineDiscount, total, deductsStock });
     }
 
     if (shortages.length > 0) throw new InsufficientStockError(shortages);
+
+    const saleDiscountAmount = discountAmount(subtotal, saleDiscount);
+    if (saleDiscountAmount === null) throw new SaleError("The discount is more than the total of this sale.");
+
+    const taxRate = taxRateOf(business);
+    const tax = taxAmount(subtotal - saleDiscountAmount, taxRate);
+    const total = subtotal - saleDiscountAmount + (tax ?? 0);
+    if (tax === null || total > MAX_MINOR_AMOUNT) throw new SaleError("The total for this sale is too large.");
+
+    const paid = payments.reduce((sum, payment) => sum + (payment.amount ?? total), 0);
+    if (paid !== total) {
+      throw new SaleError(`The payments add up to ${formatMoney(paid, business.currency)}, but the sale total is ${formatMoney(total, business.currency)}.`);
+    }
 
     const sale = await createSale(tx, {
       businessId,
       saleNumber: await getNextSaleNumber(tx, businessId),
       itemCount: priced.length,
       subtotal,
-      total: subtotal,
+      discount: saleDiscountAmount > 0 ? saleDiscount : null,
+      discountAmount: saleDiscountAmount,
+      taxRate: tax > 0 ? taxRate : 0,
+      taxAmount: tax,
+      total,
     });
 
+    for (const [position, payment] of payments.entries()) {
+      await createSalePayment(tx, {
+        saleId: sale.id,
+        method: payment.method,
+        wallet: payment.wallet,
+        bankId: payment.bankId,
+        amount: payment.amount ?? total,
+        position,
+      });
+    }
+
     const lowStock: ProductWithRelations[] = [];
-    for (const [position, { product, quantity, total, deductsStock }] of priced.entries()) {
+    for (const [position, { product, quantity, discount, discountAmount: lineDiscount, total, deductsStock }] of priced.entries()) {
       await createSaleItem(tx, {
         saleId: sale.id,
         productId: product.id,
@@ -135,6 +227,8 @@ export async function completeSale(db: Database, businessId: string, lines: read
         quantity,
         unitPrice: product.sellingPrice,
         costPrice: product.costPrice,
+        discount,
+        discountAmount: lineDiscount,
         lineTotal: total,
         position,
       });
@@ -163,9 +257,9 @@ export function getSale(db: Database, businessId: string, id: string): Promise<S
   return loadSale(db, businessId, id);
 }
 
-export async function listSales(db: Database, businessId: string, options: { limit?: number; offset?: number } = {}): Promise<SalesPage> {
+export async function listSales(db: Database, businessId: string, options: SaleQuery = {}): Promise<SalesPage> {
   const limit = options.limit ?? 20;
-  const rows = await getSalesByBusiness(db, businessId, { limit: limit + 1, offset: options.offset });
+  const rows = await getSalesByBusiness(db, businessId, { ...options, limit: limit + 1 });
   return { items: rows.slice(0, limit), hasMore: rows.length > limit };
 }
 
