@@ -9,7 +9,7 @@ import { Controller, FormProvider, useForm, useWatch } from "react-hook-form";
 import { StyleSheet, View } from "react-native";
 
 import { LoadingSpinner } from "@/components/feedback/loading-spinner";
-import { EditSection, EditSheet, FormTextField as BaseTextField } from "@/components/form";
+import { DateStepper, EditSection, EditSheet, FormTextField as BaseTextField } from "@/components/form";
 import { AppText, Button, ChipGroup, EmptyState } from "@/components/ui";
 import { Radius, Spacing } from "@/constants/spacing";
 import { CREDIT_NOTE_MAX } from "@/domain/credit";
@@ -22,7 +22,6 @@ import { currencyConfig, formatMoney, toMoneyInput } from "@/lib/money";
 import { useAppStore } from "@/stores/app-store";
 import { useCustomerStore } from "@/stores/customer-store";
 
-import { DateStepper } from "../components/date-stepper";
 import { useCustomer } from "../hooks/use-customers";
 import { creditPaymentSchema, newCreditPayment, OLDEST_PAYMENT_DAYS, type CreditPaymentInput, type CreditPaymentValues } from "../schemas/credit-payment.schema";
 import { CreditPaymentError } from "../services/credit.service";
