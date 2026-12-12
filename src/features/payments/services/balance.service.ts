@@ -6,6 +6,7 @@ import {
 } from "@/database/repositories/balance.repository";
 import { getBankById, getBanksByBusiness } from "@/database/repositories/bank.repository";
 import { getCreditPaymentTotalsByAccount } from "@/database/repositories/credit.repository";
+import { getExpenseTotalsByAccount } from "@/database/repositories/expense.repository";
 import { getRefundTotalsByAccount } from "@/database/repositories/sale-return.repository";
 import { getCreditSoldTotal, getSaleTotalsByAccount } from "@/database/repositories/sale.repository";
 import type { Database, SqlExecutor } from "@/database/types/database.types";
@@ -45,15 +46,16 @@ function perWallet(totals: readonly AccountTotal[]): Record<Wallet, number> {
 }
 
 export async function getBalances(db: Database, businessId: string): Promise<Balances> {
-  const [banks, sales, refunds, repayments, adjustments, openings] = await Promise.all([
+  const [banks, sales, refunds, repayments, expenses, adjustments, openings] = await Promise.all([
     getBanksByBusiness(db, businessId),
     getSaleTotalsByAccount(db, businessId),
     getRefundTotalsByAccount(db, businessId),
     getCreditPaymentTotalsByAccount(db, businessId),
+    getExpenseTotalsByAccount(db, businessId),
     getAdjustmentTotalsByAccount(db, businessId),
     getAdjustmentTotalsByAccount(db, businessId, "opening"),
   ]);
-  const totals = [...sales, ...refunds, ...repayments, ...adjustments];
+  const totals = [...sales, ...refunds, ...repayments, ...expenses, ...adjustments];
 
   return {
     cash: sumFor(totals, { method: "cash" }),

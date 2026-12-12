@@ -17,6 +17,8 @@ export async function initializeDatabase(db: Database): Promise<InitializationRe
 export async function dropAllTables(db: Database): Promise<void> {
   await db.exec(`
     PRAGMA foreign_keys = OFF;
+    DROP TABLE IF EXISTS expenses;
+    DROP TABLE IF EXISTS expense_categories;
     DROP TABLE IF EXISTS balance_adjustments;
     DROP TABLE IF EXISTS stock_movements;
     DROP TABLE IF EXISTS sale_return_items;

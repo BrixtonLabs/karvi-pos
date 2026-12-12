@@ -263,3 +263,34 @@ export type CreditEntryRow = {
   note: string | null;
   balance_after: number;
 };
+
+export type ExpenseCategoryRow = {
+  id: string;
+  business_id: string | null;
+  name: string;
+  icon: string | null;
+  color: string | null;
+  is_default: number;
+  is_active: number;
+  expense_count?: number | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ExpenseRow = {
+  id: string;
+  business_id: string;
+  category_id: string;
+  category_name: string;
+  category_icon: string | null;
+  category_color: string | null;
+  amount: number;
+  method: string;
+  wallet: string | null;
+  bank_id: string | null;
+  bank_name: string | null;
+  note: string | null;
+  spent_at: string;
+  created_at: string;
+  updated_at: string;
+};
