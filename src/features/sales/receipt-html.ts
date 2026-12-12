@@ -1,4 +1,5 @@
 import { karviMarkSvg } from "@/components/brand/mark-svg";
+import { formatPhone } from "@/domain/customer";
 import { PAYMENT_METHOD_LABELS, shortPaymentLabel, type PaymentMethod, type Wallet } from "@/domain/payment";
 import type { SaleWithItems } from "@/domain/sale";
 import { discountLabel } from "@/lib/discount";
@@ -154,6 +155,8 @@ export function saleReceiptHtml(sale: SaleWithItems, business: ReceiptBusiness):
   .title span { font-weight: 700; }
   .meta { width: 100%; border-collapse: collapse; background: ${BRAND.tint}; border: 1px solid ${BRAND.border}; border-radius: 6px; margin-bottom: 8px; }
   .meta td { padding: 4px 6px; }
+  .customer { margin: -2px 0 8px; padding: 0 6px; }
+  .customer .label { color: ${BRAND.muted}; font-size: 7px; text-transform: uppercase; letter-spacing: 0.6px; margin-right: 4px; }
   .meta .label { color: ${BRAND.muted}; display: block; font-size: 7px; text-transform: uppercase; letter-spacing: 0.6px; }
   table { width: 100%; border-collapse: collapse; }
   td, th { padding: 3px 0; vertical-align: top; }
@@ -197,6 +200,7 @@ export function saleReceiptHtml(sale: SaleWithItems, business: ReceiptBusiness):
     <td><span class="label">Time</span>${escapeHtml(issued.time)}</td>
     <td class="num"><span class="label">Items</span>${sale.itemCount}</td>
   </tr></table>
+  ${sale.customerName ? `<div class="customer"><span class="label">Customer</span><b>${escapeHtml(sale.customerName)}</b>${sale.customerPhone ? ` · ${escapeHtml(formatPhone(sale.customerPhone))}` : ""}</div>` : ""}
 
   <table>
     <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead>

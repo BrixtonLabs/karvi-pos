@@ -58,7 +58,7 @@ export function SaleRow({ sale, currency }: { sale: Sale; currency: string }) {
           Sale #{sale.saleNumber} · {items}
         </AppText>
         <AppText variant="caption" tone="secondary" numberOfLines={1}>
-          {date} · {salePaymentsLabel(sale.payments)}
+          {date} · {sale.customerName ? `${sale.customerName} · ` : ""}{salePaymentsLabel(sale.payments)}
         </AppText>
         {returned && (
           <AppText variant="caption" numberOfLines={1} style={{ color: colors.warning }}>

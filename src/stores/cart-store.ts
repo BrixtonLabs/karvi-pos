@@ -12,10 +12,18 @@ export type CartLine = {
   discount: Discount | null;
 };
 
+export type CartCustomer = {
+  id: string;
+  name: string;
+  phone: string;
+};
+
 type CartState = {
   businessId: string | null;
   lines: CartLine[];
   discount: Discount | null;
+  customer: CartCustomer | null;
+  setCustomer: (customer: CartCustomer | null) => void;
   bindBusiness: (businessId: string) => void;
   sync: (products: readonly ProductWithRelations[]) => void;
   add: (product: ProductWithRelations, max?: number) => void;
@@ -34,8 +42,11 @@ export const useCartStore = create<CartState>()((set) => ({
   businessId: null,
   lines: [],
   discount: null,
+  customer: null,
 
-  bindBusiness: (businessId) => set((state) => (state.businessId === businessId ? state : { businessId, lines: [], discount: null })),
+  setCustomer: (customer) => set({ customer }),
+
+  bindBusiness: (businessId) => set((state) => (state.businessId === businessId ? state : { businessId, lines: [], discount: null, customer: null })),
 
   sync: (products) =>
     set((state) => {
@@ -78,5 +89,5 @@ export const useCartStore = create<CartState>()((set) => ({
       return lines.length === 0 ? { lines, discount: null } : { lines };
     }),
 
-  clear: () => set({ lines: [], discount: null }),
+  clear: () => set({ lines: [], discount: null, customer: null }),
 }));

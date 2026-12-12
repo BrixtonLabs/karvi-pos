@@ -1,18 +1,21 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import ChevronLeft from "lucide-react-native/icons/chevron-left";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
 import CircleAlert from "lucide-react-native/icons/circle-exclamation-point";
 import CircleCheck from "lucide-react-native/icons/circle-check";
 import Plus from "lucide-react-native/icons/plus";
 import Download from "lucide-react-native/icons/download";
 import Share2 from "lucide-react-native/icons/share-2";
 import Undo2 from "lucide-react-native/icons/undo-2";
+import UserRound from "lucide-react-native/icons/user-round";
 import { Fragment, useMemo } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LoadingSpinner } from "@/components/feedback/loading-spinner";
-import { AppText, Button, Card, EmptyState, IconButton } from "@/components/ui";
+import { AppText, Button, Card, EmptyState, IconButton, PressableScale } from "@/components/ui";
 import { Radius, Spacing } from "@/constants/spacing";
+import { formatPhone } from "@/domain/customer";
 import { paymentLabel, PAYMENT_METHOD_LABELS, shortPaymentLabel, type SalePaymentLine } from "@/domain/payment";
 import type { SaleWithItems } from "@/domain/sale";
 import type { SaleReturn } from "@/domain/sale-return";
@@ -109,6 +112,30 @@ function SaleDetails({ sale, justCompleted, onBack }: { sale: SaleWithItems; jus
               Sale completed
             </AppText>
           </View>
+        )}
+
+        {sale.customerId && sale.customerName && (
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={`Customer ${sale.customerName}${sale.customerPhone ? `, ${formatPhone(sale.customerPhone)}` : ""}`}
+            accessibilityHint="Opens the customer"
+            pressedScale={0.98}
+            onPress={() => router.push({ pathname: "/customer/[id]", params: { id: sale.customerId as string } })}
+            style={[styles.customer, { backgroundColor: colors.surface, borderColor: colors.border }]}
+          >
+            <UserRound size={18} color={colors.primary} />
+            <View style={styles.rowText}>
+              <AppText variant="label" numberOfLines={1}>
+                {sale.customerName}
+              </AppText>
+              {sale.customerPhone && (
+                <AppText variant="caption" tone="secondary">
+                  {formatPhone(sale.customerPhone)}
+                </AppText>
+              )}
+            </View>
+            <ChevronRight size={18} color={colors.textMuted} />
+          </PressableScale>
         )}
 
         <View style={styles.summary}>
@@ -402,6 +429,14 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: Spacing.md,
     paddingVertical: Spacing.md,
+  },
+  customer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+    padding: Spacing.md,
+    borderRadius: Radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   rowText: {
     flex: 1,

@@ -6,6 +6,8 @@ import Package from "lucide-react-native/icons/package";
 import Plus from "lucide-react-native/icons/plus";
 import Search from "lucide-react-native/icons/search";
 import Tag from "lucide-react-native/icons/tag";
+import UserRound from "lucide-react-native/icons/user-round";
+import UserRoundPlus from "lucide-react-native/icons/user-round-plus";
 import ShoppingCart from "lucide-react-native/icons/shopping-cart";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import X from "lucide-react-native/icons/x";
@@ -66,6 +68,8 @@ export function NewSaleScreen() {
   const remove = useCartStore((state) => state.remove);
   const clear = useCartStore((state) => state.clear);
   const saleDiscount = useCartStore((state) => state.discount);
+  const customer = useCartStore((state) => state.customer);
+  const setCustomer = useCartStore((state) => state.setCustomer);
   const setLineDiscount = useCartStore((state) => state.setLineDiscount);
   const setSaleDiscount = useCartStore((state) => state.setDiscount);
   const complete = useSaleStore((state) => state.complete);
@@ -106,7 +110,7 @@ export function NewSaleScreen() {
     try {
       const { sale } = await complete(
         lines.map((line) => ({ productId: line.product.id, quantity: line.quantity, discount: line.discount })),
-        { discount: saleDiscount, payments },
+        { discount: saleDiscount, payments, customerId: customer?.id ?? null },
       );
       clear();
       router.replace({ pathname: "/sale/[id]", params: { id: sale.id, completed: "1" } });
@@ -272,6 +276,42 @@ export function NewSaleScreen() {
         )}
         {showCart && (
           <View style={styles.summary}>
+            <View style={styles.summaryRow}>
+              {customer ? (
+                <>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Customer ${customer.name}`}
+                    accessibilityHint="Changes the customer for this sale"
+                    hitSlop={8}
+                    onPress={() => router.push("/sale/customer")}
+                    style={[styles.discountLink, styles.customerLink]}
+                  >
+                    <UserRound size={14} color={colors.primary} />
+                    <AppText variant="caption" tone="primary" numberOfLines={1} style={styles.customerName}>
+                      {customer.name}
+                    </AppText>
+                  </Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${customer.name} from this sale`} hitSlop={8} onPress={() => setCustomer(null)}>
+                    <X size={16} color={colors.textMuted} />
+                  </Pressable>
+                </>
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Add a customer"
+                  accessibilityHint="Optional. Links this sale to a customer"
+                  hitSlop={8}
+                  onPress={() => router.push("/sale/customer")}
+                  style={styles.discountLink}
+                >
+                  <UserRoundPlus size={14} color={colors.primary} />
+                  <AppText variant="caption" tone="primary">
+                    Add a customer (optional)
+                  </AppText>
+                </Pressable>
+              )}
+            </View>
             <View style={styles.summaryRow} accessible accessibilityLabel={`Subtotal ${formatMoney(totals.subtotal, currency)}`}>
               <AppText variant="caption" tone="secondary">
                 Subtotal
@@ -591,6 +631,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: Spacing.md,
+  },
+  customerLink: {
+    flex: 1,
+    minWidth: 0,
+  },
+  customerName: {
+    flexShrink: 1,
   },
   discountLink: {
     flexDirection: "row",
