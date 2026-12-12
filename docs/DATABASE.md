@@ -11,7 +11,7 @@ On every launch the app:
 
 ## Tables
 
-The schema below is the result of migrations 1 to 14.
+The schema below is the result of migrations 1 to 15.
 
 ```
 owners ──< businesses ──< categories >── category_templates
@@ -21,7 +21,11 @@ owners ──< businesses ──< categories >── category_templates
                 │            │
                 ├────< stock_movements >── sales (optional)
                 │
-                ├────< sales ──< sale_items >── products
+                ├────< customers
+                │        │
+                ├────< sales >── customers (optional)
+                │        │
+                │        ├──< sale_items >── products
                 │        │
                 │        ├──< sale_payments >── banks (optional)
                 │        │
@@ -168,6 +172,7 @@ Business-owned. One row per completed sale. Rows are never edited or deleted.
 | `tax_rate` | INTEGER | The tax rate used for this sale, in hundredths of a percent, so 13% is 1300. 0 when no tax was charged. Copied from the business when the sale is made. |
 | `tax_amount` | INTEGER | Tax in minor units, worked out on `subtotal` minus `discount_amount` and rounded to the nearest minor unit. |
 | `total` | INTEGER | Amount to pay, in minor units: `subtotal` minus `discount_amount` plus `tax_amount`. |
+| `customer_id` | TEXT | References `customers(id)`, `ON DELETE RESTRICT`. Optional. Only an active customer of the same business can be chosen. |
 | `created_at` | TEXT | When the sale was completed. |
 
 How the sale was paid is in `sale_payments`.
@@ -251,6 +256,20 @@ Business-owned. The bank accounts customers transfer money to. Banks are archive
 | `is_active` | INTEGER | 0 when archived. Archived banks can't be chosen for new sales. |
 | `created_at`, `updated_at` | TEXT | |
 
+### `customers`
+
+Business-owned. People the business sells to. Customers are archived, never deleted, so their sales keep them. What a customer has spent is worked out from their sales and returns; it is not stored.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | TEXT | Primary key, UUID. |
+| `business_id` | TEXT | References `businesses(id)`, `ON DELETE RESTRICT`. |
+| `name` | TEXT | Required. |
+| `phone` | TEXT | Required. Stored as digits with an optional leading `+`, such as `9841234567`. Unique per business, archived customers included. |
+| `address`, `note` | TEXT | Optional. |
+| `is_active` | INTEGER | 0 when archived. Archived customers can't be chosen for new sales. |
+| `created_at`, `updated_at` | TEXT | |
+
 ### `balance_adjustments`
 
 Business-owned. Opening balances, and money added to or taken out of the cash, a wallet or a bank balance by hand. Adjustments are never edited or deleted; an opening balance is replaced when it is set again. A balance is the sum of the sales paid that way, minus the refunds given that way, plus these rows; it is not stored.
@@ -296,6 +315,9 @@ Every business-owned table has a `business_id` column. Repositories filter every
 | `stock_movements` | `stock_movements_sale_return_idx (sale_return_id)` | The stock changes of a return. |
 | `sales` | `sales_business_number_idx (business_id, sale_number)` unique | One sale number per business. |
 | `sales` | `sales_business_created_idx (business_id, created_at)` | Recent sales and totals for a day. |
+| `sales` | `sales_customer_idx (customer_id, created_at)` | A customer's sales. |
+| `customers` | `customers_business_phone_idx (business_id, phone)` unique | One customer per phone number. |
+| `customers` | `customers_business_name_idx (business_id, is_active, name COLLATE NOCASE)` | The customer list, by name. |
 | `sale_payments` | `sale_payments_sale_idx (sale_id, position)` | The payments of a sale, in order. |
 | `sale_payments` | `sale_payments_bank_idx (bank_id)` | Payments into a bank. |
 | `sale_items` | `sale_items_sale_idx (sale_id, position)` | The lines of a sale, in order. |
@@ -342,6 +364,7 @@ Migrations live in `src/database/migrations/`:
 | 12 | `012_payment_wallets.ts` | Repairs databases that ran an earlier development version of migration 11, which had an `online` method instead of wallets: rebuilds `sales` and `balance_adjustments`, turns `online` into eSewa and lets two accounts share a bank name. Does nothing on other databases. |
 | 13 | `013_sale_payment_splits.ts` | Adds `sale_payments` so one sale can be paid in several ways. Each existing sale gets one payment for its whole total, and `sales` is rebuilt without `payment_method`, `wallet` and `bank_id`. |
 | 14 | `014_sale_returns.ts` | Adds `sale_returns`, `sale_return_items` and `stock_movements.sale_return_id`. Existing data is unchanged. |
+| 15 | `015_customers.ts` | Adds `customers` and `sales.customer_id`. Existing sales have no customer. |
 
 How they run (`migrations/index.ts`):
 

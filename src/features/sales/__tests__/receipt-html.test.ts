@@ -17,6 +17,9 @@ const sale: SaleWithItems = {
     { id: "p-1", saleId: "s-1", method: "wallet", wallet: "esewa", bankId: null, bankName: null, amount: 12600, position: 0 },
     { id: "p-2", saleId: "s-1", method: "cash", wallet: null, bankId: null, bankName: null, amount: 10000, position: 1 },
   ],
+  customerId: null,
+  customerName: null,
+  customerPhone: null,
   refunded: 6780,
   returnState: "partial",
   createdAt: "2026-12-11T05:00:00.000Z",
@@ -90,6 +93,12 @@ describe("receipt", () => {
     expect(html).toContain("Coca-Cola &lt;500ml&gt;");
     expect(html).not.toContain("<500ml>");
     expect(escapeHtml(`"Tom's" <b>&`)).toBe("&quot;Tom&#39;s&quot; &lt;b&gt;&amp;");
+  });
+
+  it("names the customer when the sale has one", () => {
+    const withCustomer = saleReceiptHtml({ ...sale, customerId: "c-1", customerName: "Sita <Sharma>", customerPhone: "9841000002" }, business);
+    expect(withCustomer).toContain("Customer</span><b>Sita &lt;Sharma&gt;</b> · 984-100-0002");
+    expect(html).not.toContain('class="customer"');
   });
 
   it("leaves out what a simple sale does not have", () => {

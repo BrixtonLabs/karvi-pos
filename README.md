@@ -39,6 +39,7 @@ It is designed for small shops such as grocery and general stores, pharmacies, c
 - **Stock adjustments**: add or remove stock with a reason such as received, damaged, expired, lost or correction, and see the full history of changes on each product.
 - **Low stock alerts**: set a low stock level per product, filter the product list to what is running low, see the count on Home and get a notification on your device when a product reaches its level.
 - **Sales**: build a cart, set quantities and complete a sale. Give a discount on a product or on the whole sale, as an amount or a percentage. Tax is added at your business rate when tax is turned on. Record whether the customer paid by cash, eSewa, Khalti or bank transfer, and to which bank, or split the bill between them. Stock goes down automatically and recent sales show on the Sales tab and Home. Search the full sales history by sale number, product or date, share or download a sale's receipt as a PDF, and return some or all of its items with the refund and stock recorded.
+- **Customers**: save customers with their name, phone number and an optional address and note. Search them by name or phone, link a sale to a customer from the cart, and see each customer's past sales and what they have spent. Archive customers you no longer sell to and restore them later.
 - **Themes**: Orange, Green or Blue, each in light or dark, or following the system.
 
 ### In Development
@@ -46,12 +47,12 @@ It is designed for small shops such as grocery and general stores, pharmacies, c
 - Product photos (stored by the database; the photo picker is not built yet).
 - **Cash and bank**: see how much was sold through cash, eSewa, Khalti and each bank. Add any number of banks from a list of Nepali banks, set opening balances, and adjust the balances with a note.
 - Sales: printing receipts on a receipt printer is not built yet.
-- Customers tab and the profit figures on Home: their layouts exist, but they do not show real data yet.
+- Profit figures on Home: the layout exists, but it does not show real data yet.
 
 ### Planned
 
 - Point of sale: printing on receipt printers.
-- Customers and credit (Udharo).
+- Customer credit (Udharo).
 - Expenses, suppliers and reports.
 - Backup, accounts and cloud sync.
 

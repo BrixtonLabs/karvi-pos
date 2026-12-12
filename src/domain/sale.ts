@@ -17,6 +17,9 @@ export type Sale = {
   taxAmount: number;
   total: number;
   payments: SalePaymentLine[];
+  customerId: string | null;
+  customerName: string | null;
+  customerPhone: string | null;
   refunded: number;
   returnState: ReturnState;
   createdAt: string;
@@ -42,6 +45,7 @@ export type SaleWithItems = Sale & { items: SaleItem[]; returns: SaleReturn[] };
 
 export type SaleQuery = {
   search?: string;
+  customerId?: string;
   from?: string;
   to?: string;
   limit?: number;
@@ -58,6 +62,7 @@ export type NewSale = {
   taxRate: number;
   taxAmount: number;
   total: number;
+  customerId?: string | null;
 };
 
 export type NewSaleItem = Omit<SaleItem, "id" | "returnedQuantity">;

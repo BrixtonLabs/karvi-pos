@@ -37,6 +37,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Light, dark and system themes, remembered between launches.
 - Color themes: choose Orange, Green or Blue in Settings. The color applies across the app straight away, works with Light, Dark and System, and is remembered between launches. Orange stays the default.
 - Animated launch screen.
+- Customer records: add, edit, archive and restore customers with a name, phone number and an optional address and note. The Customers tab lists them with search by name or phone. Pick a customer when making a sale, or add one from the cart; the customer shows on the sale, in the sales history and on the receipt. A customer's screen shows their sales and what they have spent after returns, with buttons to call or message them. A phone number belongs to one customer per business.
 - Automated quality gates (lint, type checking and tests) on pull requests.
 - Apache License 2.0.
 
