@@ -1,5 +1,6 @@
 import { getBankById } from "@/database/repositories/bank.repository";
 import { getBusinessById } from "@/database/repositories/business.repository";
+import { getCustomerById } from "@/database/repositories/customer.repository";
 import { getProductWithRelations, setProductStockQuantity } from "@/database/repositories/product.repository";
 import {
   createSale,
@@ -97,6 +98,7 @@ async function loadSale(db: SqlExecutor, businessId: string, id: string): Promis
 export type CompleteSaleOptions = {
   discount?: Discount | null;
   payments?: readonly SalePaymentInput[];
+  customerId?: string | null;
 };
 
 function checkPayments(payments: readonly SalePaymentInput[]): SalePaymentInput[] {
@@ -135,6 +137,13 @@ export async function completeSale(
   return db.transaction(async (tx) => {
     const business = await getBusinessById(tx, businessId);
     if (!business) throw new BusinessRequiredError();
+
+    const customerId = options.customerId ?? null;
+    if (customerId) {
+      const customer = await getCustomerById(tx, businessId, customerId);
+      if (!customer) throw new SaleError("The customer for this sale no longer exists. Choose another one.");
+      if (!customer.isActive) throw new SaleError(`${customer.name} is archived. Restore them or choose another customer.`);
+    }
 
     for (const bankId of new Set(payments.map((payment) => payment.bankId).filter((id): id is string => id !== null))) {
       const bank = await getBankById(tx, businessId, bankId);
@@ -204,6 +213,7 @@ export async function completeSale(
       taxRate: tax > 0 ? taxRate : 0,
       taxAmount: tax,
       total,
+      customerId,
     });
 
     for (const [position, payment] of payments.entries()) {

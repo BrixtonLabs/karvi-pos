@@ -25,6 +25,8 @@ type ReturnTotals = { sold: number; returned: number; refunded: number };
 
 const NO_RETURNS: ReturnTotals = { sold: 0, returned: 0, refunded: 0 };
 
+const SALE_SELECT = "SELECT sales.*, c.name AS customer_name, c.phone AS customer_phone FROM sales LEFT JOIN customers c ON c.id = sales.customer_id";
+
 export function escapeLike(term: string): string {
   return term.replace(/[\\%_]/g, (char) => `\\${char}`);
 }
@@ -42,6 +44,9 @@ function toSale(row: SaleRow, payments: SalePaymentLine[], returns: ReturnTotals
     taxAmount: row.tax_amount,
     total: row.total,
     payments,
+    customerId: row.customer_id,
+    customerName: row.customer_name ?? null,
+    customerPhone: row.customer_phone ?? null,
     refunded: returns.refunded,
     returnState: returnStateOf(returns.sold, returns.returned),
     createdAt: row.created_at,
@@ -133,8 +138,8 @@ export async function getNextSaleNumber(db: SqlExecutor, businessId: string): Pr
 export async function createSale(db: SqlExecutor, input: NewSale): Promise<Sale> {
   const id = newId();
   await db.run(
-    `INSERT INTO sales (id, business_id, sale_number, item_count, subtotal, discount_type, discount_value, discount_amount, tax_rate, tax_amount, total, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO sales (id, business_id, sale_number, item_count, subtotal, discount_type, discount_value, discount_amount, tax_rate, tax_amount, total, customer_id, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       input.businessId,
@@ -147,6 +152,7 @@ export async function createSale(db: SqlExecutor, input: NewSale): Promise<Sale>
       input.taxRate,
       input.taxAmount,
       input.total,
+      input.customerId ?? null,
       nowIso(),
     ],
   );
@@ -178,7 +184,7 @@ export async function createSaleItem(db: SqlExecutor, input: NewSaleItem): Promi
 }
 
 export async function getSaleById(db: SqlExecutor, businessId: string, id: string): Promise<Sale | null> {
-  const row = await db.getFirst<SaleRow>("SELECT * FROM sales WHERE id = ? AND business_id = ?", [id, businessId]);
+  const row = await db.getFirst<SaleRow>(`${SALE_SELECT} WHERE sales.id = ? AND sales.business_id = ?`, [id, businessId]);
   return row ? ((await withPayments(db, [row]))[0] ?? null) : null;
 }
 
@@ -198,30 +204,36 @@ export async function getSalesByBusiness(
 ): Promise<Sale[]> {
   const limit = Math.min(Math.max(options.limit ?? DEFAULT_SALES_PAGE_SIZE, 1), MAX_SALES_PAGE_SIZE);
   const offset = Math.max(options.offset ?? 0, 0);
-  const where = ["business_id = ?"];
+  const where = ["sales.business_id = ?"];
   const params: SqlValue[] = [businessId];
+  if (options.customerId) {
+    where.push("sales.customer_id = ?");
+    params.push(options.customerId);
+  }
   if (options.from) {
-    where.push("created_at >= ?");
+    where.push("sales.created_at >= ?");
     params.push(options.from);
   }
   if (options.to) {
-    where.push("created_at < ?");
+    where.push("sales.created_at < ?");
     params.push(options.to);
   }
   const term = options.search?.trim() ?? "";
   if (term) {
     const number = /^#?\s*(\d+)$/.exec(term);
     const like = `%${escapeLike(term)}%`;
+    const product = "EXISTS (SELECT 1 FROM sale_items i WHERE i.sale_id = sales.id AND i.product_name LIKE ? ESCAPE '\\')";
+    const customer = "(c.name LIKE ? ESCAPE '\\' OR c.phone LIKE ? ESCAPE '\\')";
     if (number) {
-      where.push("(sale_number = ? OR EXISTS (SELECT 1 FROM sale_items i WHERE i.sale_id = sales.id AND i.product_name LIKE ? ESCAPE '\\'))");
-      params.push(Number(number[1]), like);
+      where.push(`(sales.sale_number = ? OR ${product} OR ${customer})`);
+      params.push(Number(number[1]), like, like, like);
     } else {
-      where.push("EXISTS (SELECT 1 FROM sale_items i WHERE i.sale_id = sales.id AND i.product_name LIKE ? ESCAPE '\\')");
-      params.push(like);
+      where.push(`(${product} OR ${customer})`);
+      params.push(like, like, like);
     }
   }
   const rows = await db.getAll<SaleRow>(
-    `SELECT * FROM sales WHERE ${where.join(" AND ")} ORDER BY created_at DESC, sale_number DESC LIMIT ? OFFSET ?`,
+    `${SALE_SELECT} WHERE ${where.join(" AND ")} ORDER BY sales.created_at DESC, sales.sale_number DESC LIMIT ? OFFSET ?`,
     [...params, limit, offset],
   );
   return withPayments(db, rows);
